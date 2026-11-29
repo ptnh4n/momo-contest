@@ -21,7 +21,7 @@ Dùng Node.js 24 và Python 3.12. Mở hai terminal trong repo. Trên Windows c�
 ```bash
 cd backend
 python -m venv .venv
-source .venv/bin/activate
+source .venv/bin/activate hoặc .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 python -m uvicorn app.wallet.api:app --host 127.0.0.1 --port 8000
 ```
