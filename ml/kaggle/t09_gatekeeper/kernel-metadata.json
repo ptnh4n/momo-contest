@@ -1,0 +1,16 @@
+{
+  "id": "fragilov/safepay-t09-gatekeeper-train-t4",
+  "title": "SafePay T09 Gatekeeper Train T4",
+  "code_file": "train_gatekeeper_kaggle.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": "true",
+  "enable_gpu": "true",
+  "enable_tpu": "false",
+  "enable_internet": "false",
+  "dataset_sources": [
+    "fragilov/safepay-t08-gatekeeper-data"
+  ],
+  "competition_sources": [],
+  "kernel_sources": []
+}

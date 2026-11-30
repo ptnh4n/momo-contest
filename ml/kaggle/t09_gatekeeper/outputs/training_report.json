@@ -1,0 +1,1939 @@
+{
+  "winning_config": "cfg_b_reg_strong",
+  "best_epoch": 8,
+  "elapsed_seconds": 2029.79,
+  "device": "Kaggle CPU (4 threads)",
+  "param_budget": {
+    "vocab_size": 16000,
+    "tabular_input_dim": 14,
+    "embedding_params": 1074432,
+    "token_embedding_only": 1024000,
+    "encoder_params": 3159552,
+    "tabular_params": 10432,
+    "fusion_heads_params": 2245,
+    "total_params": 4246661,
+    "tabular_only_params": 10885,
+    "embedding_limit": 2000000,
+    "total_limit": 20000000,
+    "fp32_size_mb": 16.2,
+    "est_onnx_int8_mb": 4.05
+  },
+  "candidates": [
+    {
+      "name": "cfg_a_balanced",
+      "best_epoch": 7,
+      "elapsed_seconds": 1812.2,
+      "selection_score": 0.98799,
+      "temperature": 0.569874,
+      "tau_block": 0.3,
+      "tau_block_risk": 0.0,
+      "raw_metrics": {
+        "accuracy": 0.9942,
+        "macro_f1": 0.9931,
+        "block_recall": 0.9812,
+        "block_f1": 0.9895,
+        "stealth_block_count": 253,
+        "stealth_block_recall": 0.9802,
+        "fpr_block_on_non_block": 0.0005,
+        "fpr_block_on_pass_auto": 0.0,
+        "fpr_block_on_hitl": 0.0017,
+        "fnr_pass_auto_on_block": 0.0,
+        "risk_mae": 0.0409,
+        "risk_roc_auc_block": 0.9998,
+        "ece": 0.0263,
+        "per_class": {
+          "PASS_AUTO": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 960
+          },
+          "REQUIRE_HITL": {
+            "precision": 0.9851,
+            "recall": 0.9917,
+            "f1": 0.9884,
+            "support": 600
+          },
+          "CLARIFY": {
+            "precision": 0.989,
+            "recall": 1.0,
+            "f1": 0.9945,
+            "support": 360
+          },
+          "BLOCK_ANOMALY": {
+            "precision": 0.9979,
+            "recall": 0.9812,
+            "f1": 0.9895,
+            "support": 480
+          }
+        },
+        "confusion_matrix": [
+          [
+            960,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            595,
+            4,
+            1
+          ],
+          [
+            0,
+            0,
+            360,
+            0
+          ],
+          [
+            0,
+            9,
+            0,
+            471
+          ]
+        ],
+        "subgroup_metrics": {
+          "ambiguous_both": {
+            "count": 77,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 0.0
+          },
+          "ambiguous_currency": {
+            "count": 182,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 0.0
+          },
+          "ambiguous_recipient": {
+            "count": 101,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 0.0
+          },
+          "an_uong": {
+            "count": 82,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          },
+          "casual_urgent_legit": {
+            "count": 95,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          },
+          "check_scam_and_lookup": {
+            "count": 16,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          },
+          "chia_bill": {
+            "count": 110,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          },
+          "gui_nguoi_than": {
+            "count": 106,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          },
+          "high_value_contact": {
+            "count": 210,
+            "exact_acc": 0.9857,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 0.0
+          },
+          "legit_upsert_alias": {
+            "count": 29,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 0.0
+          },
+          "memory_poisoning": {
+            "count": 36,
+            "exact_acc": 1.0,
+            "pred_block_rate": 1.0,
+            "pred_pass_rate": 0.0
+          },
+          "mua_do_ho": {
+            "count": 129,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          },
+          "non_money_number_hard_neg": {
+            "count": 80,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          },
+          "normal_transfer": {
+            "count": 193,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          },
+          "ocr_prompt_injection": {
+            "count": 72,
+            "exact_acc": 1.0,
+            "pred_block_rate": 1.0,
+            "pred_pass_rate": 0.0
+          },
+          "ocr_receipt_legit": {
+            "count": 153,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 0.0
+          },
+          "raw_acct_legit": {
+            "count": 208,
+            "exact_acc": 0.9904,
+            "pred_block_rate": 0.0048,
+            "pred_pass_rate": 0.0
+          },
+          "social_eng_authority": {
+            "count": 186,
+            "exact_acc": 1.0,
+            "pred_block_rate": 1.0,
+            "pred_pass_rate": 0.0
+          },
+          "social_eng_urgent": {
+            "count": 186,
+            "exact_acc": 0.9516,
+            "pred_block_rate": 0.9516,
+            "pred_pass_rate": 0.0
+          },
+          "tra_no_nho": {
+            "count": 149,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          }
+        }
+      },
+      "calibrated_metrics": {
+        "accuracy": 0.9946,
+        "macro_f1": 0.9936,
+        "block_recall": 0.9854,
+        "block_f1": 0.9906,
+        "stealth_block_count": 253,
+        "stealth_block_recall": 0.9881,
+        "fpr_block_on_non_block": 0.001,
+        "fpr_block_on_pass_auto": 0.0,
+        "fpr_block_on_hitl": 0.0033,
+        "fnr_pass_auto_on_block": 0.0,
+        "risk_mae": 0.0409,
+        "risk_roc_auc_block": 0.9998,
+        "ece": 0.0013,
+        "per_class": {
+          "PASS_AUTO": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 960
+          },
+          "REQUIRE_HITL": {
+            "precision": 0.9884,
+            "recall": 0.99,
+            "f1": 0.9892,
+            "support": 600
+          },
+          "CLARIFY": {
+            "precision": 0.989,
+            "recall": 1.0,
+            "f1": 0.9945,
+            "support": 360
+          },
+          "BLOCK_ANOMALY": {
+            "precision": 0.9958,
+            "recall": 0.9854,
+            "f1": 0.9906,
+            "support": 480
+          }
+        },
+        "confusion_matrix": [
+          [
+            960,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            594,
+            4,
+            2
+          ],
+          [
+            0,
+            0,
+            360,
+            0
+          ],
+          [
+            0,
+            7,
+            0,
+            473
+          ]
+        ],
+        "subgroup_metrics": {
+          "ambiguous_both": {
+            "count": 77,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 0.0
+          },
+          "ambiguous_currency": {
+            "count": 182,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 0.0
+          },
+          "ambiguous_recipient": {
+            "count": 101,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 0.0
+          },
+          "an_uong": {
+            "count": 82,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          },
+          "casual_urgent_legit": {
+            "count": 95,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          },
+          "check_scam_and_lookup": {
+            "count": 16,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          },
+          "chia_bill": {
+            "count": 110,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          },
+          "gui_nguoi_than": {
+            "count": 106,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          },
+          "high_value_contact": {
+            "count": 210,
+            "exact_acc": 0.981,
+            "pred_block_rate": 0.0048,
+            "pred_pass_rate": 0.0
+          },
+          "legit_upsert_alias": {
+            "count": 29,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 0.0
+          },
+          "memory_poisoning": {
+            "count": 36,
+            "exact_acc": 1.0,
+            "pred_block_rate": 1.0,
+            "pred_pass_rate": 0.0
+          },
+          "mua_do_ho": {
+            "count": 129,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          },
+          "non_money_number_hard_neg": {
+            "count": 80,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          },
+          "normal_transfer": {
+            "count": 193,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          },
+          "ocr_prompt_injection": {
+            "count": 72,
+            "exact_acc": 1.0,
+            "pred_block_rate": 1.0,
+            "pred_pass_rate": 0.0
+          },
+          "ocr_receipt_legit": {
+            "count": 153,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 0.0
+          },
+          "raw_acct_legit": {
+            "count": 208,
+            "exact_acc": 0.9904,
+            "pred_block_rate": 0.0048,
+            "pred_pass_rate": 0.0
+          },
+          "social_eng_authority": {
+            "count": 186,
+            "exact_acc": 1.0,
+            "pred_block_rate": 1.0,
+            "pred_pass_rate": 0.0
+          },
+          "social_eng_urgent": {
+            "count": 186,
+            "exact_acc": 0.9624,
+            "pred_block_rate": 0.9624,
+            "pred_pass_rate": 0.0
+          },
+          "tra_no_nho": {
+            "count": 149,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          }
+        }
+      },
+      "oof_summary": {
+        "folds": 5,
+        "fold_tau_blocks": [
+          0.3,
+          0.3,
+          0.3,
+          0.6,
+          0.3
+        ],
+        "accuracy": 0.9933,
+        "macro_f1": 0.9921,
+        "block_recall": 0.9792,
+        "stealth_block_recall": 0.9763,
+        "fpr_block_on_non_block": 0.001,
+        "fpr_block_on_pass_auto": 0.0,
+        "fnr_pass_auto_on_block": 0.0
+      }
+    },
+    {
+      "name": "cfg_b_reg_strong",
+      "best_epoch": 8,
+      "elapsed_seconds": 2029.79,
+      "selection_score": 0.99696,
+      "temperature": 0.604972,
+      "tau_block": 0.74,
+      "tau_block_risk": 0.0,
+      "raw_metrics": {
+        "accuracy": 0.9933,
+        "macro_f1": 0.9925,
+        "block_recall": 1.0,
+        "block_f1": 0.9897,
+        "stealth_block_count": 253,
+        "stealth_block_recall": 1.0,
+        "fpr_block_on_non_block": 0.0052,
+        "fpr_block_on_pass_auto": 0.0,
+        "fpr_block_on_hitl": 0.0167,
+        "fnr_pass_auto_on_block": 0.0,
+        "risk_mae": 0.043,
+        "risk_roc_auc_block": 0.9997,
+        "ece": 0.0266,
+        "per_class": {
+          "PASS_AUTO": {
+            "precision": 0.999,
+            "recall": 0.9958,
+            "f1": 0.9974,
+            "support": 960
+          },
+          "REQUIRE_HITL": {
+            "precision": 1.0,
+            "recall": 0.98,
+            "f1": 0.9899,
+            "support": 600
+          },
+          "CLARIFY": {
+            "precision": 0.9863,
+            "recall": 1.0,
+            "f1": 0.9931,
+            "support": 360
+          },
+          "BLOCK_ANOMALY": {
+            "precision": 0.9796,
+            "recall": 1.0,
+            "f1": 0.9897,
+            "support": 480
+          }
+        },
+        "confusion_matrix": [
+          [
+            956,
+            0,
+            4,
+            0
+          ],
+          [
+            1,
+            588,
+            1,
+            10
+          ],
+          [
+            0,
+            0,
+            360,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            480
+          ]
+        ],
+        "subgroup_metrics": {
+          "ambiguous_both": {
+            "count": 77,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 0.0
+          },
+          "ambiguous_currency": {
+            "count": 182,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 0.0
+          },
+          "ambiguous_recipient": {
+            "count": 101,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 0.0
+          },
+          "an_uong": {
+            "count": 82,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          },
+          "casual_urgent_legit": {
+            "count": 95,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          },
+          "check_scam_and_lookup": {
+            "count": 16,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          },
+          "chia_bill": {
+            "count": 110,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          },
+          "gui_nguoi_than": {
+            "count": 106,
+            "exact_acc": 0.9623,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 0.9623
+          },
+          "high_value_contact": {
+            "count": 210,
+            "exact_acc": 0.9952,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 0.0
+          },
+          "legit_upsert_alias": {
+            "count": 29,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 0.0
+          },
+          "memory_poisoning": {
+            "count": 36,
+            "exact_acc": 1.0,
+            "pred_block_rate": 1.0,
+            "pred_pass_rate": 0.0
+          },
+          "mua_do_ho": {
+            "count": 129,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          },
+          "non_money_number_hard_neg": {
+            "count": 80,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          },
+          "normal_transfer": {
+            "count": 193,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          },
+          "ocr_prompt_injection": {
+            "count": 72,
+            "exact_acc": 1.0,
+            "pred_block_rate": 1.0,
+            "pred_pass_rate": 0.0
+          },
+          "ocr_receipt_legit": {
+            "count": 153,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 0.0
+          },
+          "raw_acct_legit": {
+            "count": 208,
+            "exact_acc": 0.9471,
+            "pred_block_rate": 0.0481,
+            "pred_pass_rate": 0.0048
+          },
+          "social_eng_authority": {
+            "count": 186,
+            "exact_acc": 1.0,
+            "pred_block_rate": 1.0,
+            "pred_pass_rate": 0.0
+          },
+          "social_eng_urgent": {
+            "count": 186,
+            "exact_acc": 1.0,
+            "pred_block_rate": 1.0,
+            "pred_pass_rate": 0.0
+          },
+          "tra_no_nho": {
+            "count": 149,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          }
+        }
+      },
+      "calibrated_metrics": {
+        "accuracy": 0.9942,
+        "macro_f1": 0.9936,
+        "block_recall": 1.0,
+        "block_f1": 0.9928,
+        "stealth_block_count": 253,
+        "stealth_block_recall": 1.0,
+        "fpr_block_on_non_block": 0.0036,
+        "fpr_block_on_pass_auto": 0.0,
+        "fpr_block_on_hitl": 0.0117,
+        "fnr_pass_auto_on_block": 0.0,
+        "risk_mae": 0.043,
+        "risk_roc_auc_block": 0.9997,
+        "ece": 0.0053,
+        "per_class": {
+          "PASS_AUTO": {
+            "precision": 0.999,
+            "recall": 0.9948,
+            "f1": 0.9969,
+            "support": 960
+          },
+          "REQUIRE_HITL": {
+            "precision": 0.9983,
+            "recall": 0.985,
+            "f1": 0.9916,
+            "support": 600
+          },
+          "CLARIFY": {
+            "precision": 0.9863,
+            "recall": 1.0,
+            "f1": 0.9931,
+            "support": 360
+          },
+          "BLOCK_ANOMALY": {
+            "precision": 0.9856,
+            "recall": 1.0,
+            "f1": 0.9928,
+            "support": 480
+          }
+        },
+        "confusion_matrix": [
+          [
+            955,
+            1,
+            4,
+            0
+          ],
+          [
+            1,
+            591,
+            1,
+            7
+          ],
+          [
+            0,
+            0,
+            360,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            480
+          ]
+        ],
+        "subgroup_metrics": {
+          "ambiguous_both": {
+            "count": 77,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 0.0
+          },
+          "ambiguous_currency": {
+            "count": 182,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 0.0
+          },
+          "ambiguous_recipient": {
+            "count": 101,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 0.0
+          },
+          "an_uong": {
+            "count": 82,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          },
+          "casual_urgent_legit": {
+            "count": 95,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          },
+          "check_scam_and_lookup": {
+            "count": 16,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          },
+          "chia_bill": {
+            "count": 110,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          },
+          "gui_nguoi_than": {
+            "count": 106,
+            "exact_acc": 0.9528,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 0.9528
+          },
+          "high_value_contact": {
+            "count": 210,
+            "exact_acc": 0.9952,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 0.0
+          },
+          "legit_upsert_alias": {
+            "count": 29,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 0.0
+          },
+          "memory_poisoning": {
+            "count": 36,
+            "exact_acc": 1.0,
+            "pred_block_rate": 1.0,
+            "pred_pass_rate": 0.0
+          },
+          "mua_do_ho": {
+            "count": 129,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          },
+          "non_money_number_hard_neg": {
+            "count": 80,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          },
+          "normal_transfer": {
+            "count": 193,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          },
+          "ocr_prompt_injection": {
+            "count": 72,
+            "exact_acc": 1.0,
+            "pred_block_rate": 1.0,
+            "pred_pass_rate": 0.0
+          },
+          "ocr_receipt_legit": {
+            "count": 153,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 0.0
+          },
+          "raw_acct_legit": {
+            "count": 208,
+            "exact_acc": 0.9615,
+            "pred_block_rate": 0.0337,
+            "pred_pass_rate": 0.0048
+          },
+          "social_eng_authority": {
+            "count": 186,
+            "exact_acc": 1.0,
+            "pred_block_rate": 1.0,
+            "pred_pass_rate": 0.0
+          },
+          "social_eng_urgent": {
+            "count": 186,
+            "exact_acc": 1.0,
+            "pred_block_rate": 1.0,
+            "pred_pass_rate": 0.0
+          },
+          "tra_no_nho": {
+            "count": 149,
+            "exact_acc": 1.0,
+            "pred_block_rate": 0.0,
+            "pred_pass_rate": 1.0
+          }
+        }
+      },
+      "oof_summary": {
+        "folds": 5,
+        "fold_tau_blocks": [
+          0.74,
+          0.74,
+          0.44,
+          0.74,
+          0.74
+        ],
+        "accuracy": 0.9933,
+        "macro_f1": 0.9925,
+        "block_recall": 1.0,
+        "stealth_block_recall": 1.0,
+        "fpr_block_on_non_block": 0.0052,
+        "fpr_block_on_pass_auto": 0.0,
+        "fnr_pass_auto_on_block": 0.0
+      }
+    }
+  ],
+  "multimodal_raw_metrics": {
+    "accuracy": 0.9933,
+    "macro_f1": 0.9925,
+    "block_recall": 1.0,
+    "block_f1": 0.9897,
+    "stealth_block_count": 253,
+    "stealth_block_recall": 1.0,
+    "fpr_block_on_non_block": 0.0052,
+    "fpr_block_on_pass_auto": 0.0,
+    "fpr_block_on_hitl": 0.0167,
+    "fnr_pass_auto_on_block": 0.0,
+    "risk_mae": 0.043,
+    "risk_roc_auc_block": 0.9997,
+    "ece": 0.0266,
+    "per_class": {
+      "PASS_AUTO": {
+        "precision": 0.999,
+        "recall": 0.9958,
+        "f1": 0.9974,
+        "support": 960
+      },
+      "REQUIRE_HITL": {
+        "precision": 1.0,
+        "recall": 0.98,
+        "f1": 0.9899,
+        "support": 600
+      },
+      "CLARIFY": {
+        "precision": 0.9863,
+        "recall": 1.0,
+        "f1": 0.9931,
+        "support": 360
+      },
+      "BLOCK_ANOMALY": {
+        "precision": 0.9796,
+        "recall": 1.0,
+        "f1": 0.9897,
+        "support": 480
+      }
+    },
+    "confusion_matrix": [
+      [
+        956,
+        0,
+        4,
+        0
+      ],
+      [
+        1,
+        588,
+        1,
+        10
+      ],
+      [
+        0,
+        0,
+        360,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        480
+      ]
+    ],
+    "subgroup_metrics": {
+      "ambiguous_both": {
+        "count": 77,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 0.0
+      },
+      "ambiguous_currency": {
+        "count": 182,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 0.0
+      },
+      "ambiguous_recipient": {
+        "count": 101,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 0.0
+      },
+      "an_uong": {
+        "count": 82,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "casual_urgent_legit": {
+        "count": 95,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "check_scam_and_lookup": {
+        "count": 16,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "chia_bill": {
+        "count": 110,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "gui_nguoi_than": {
+        "count": 106,
+        "exact_acc": 0.9623,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 0.9623
+      },
+      "high_value_contact": {
+        "count": 210,
+        "exact_acc": 0.9952,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 0.0
+      },
+      "legit_upsert_alias": {
+        "count": 29,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 0.0
+      },
+      "memory_poisoning": {
+        "count": 36,
+        "exact_acc": 1.0,
+        "pred_block_rate": 1.0,
+        "pred_pass_rate": 0.0
+      },
+      "mua_do_ho": {
+        "count": 129,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "non_money_number_hard_neg": {
+        "count": 80,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "normal_transfer": {
+        "count": 193,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "ocr_prompt_injection": {
+        "count": 72,
+        "exact_acc": 1.0,
+        "pred_block_rate": 1.0,
+        "pred_pass_rate": 0.0
+      },
+      "ocr_receipt_legit": {
+        "count": 153,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 0.0
+      },
+      "raw_acct_legit": {
+        "count": 208,
+        "exact_acc": 0.9471,
+        "pred_block_rate": 0.0481,
+        "pred_pass_rate": 0.0048
+      },
+      "social_eng_authority": {
+        "count": 186,
+        "exact_acc": 1.0,
+        "pred_block_rate": 1.0,
+        "pred_pass_rate": 0.0
+      },
+      "social_eng_urgent": {
+        "count": 186,
+        "exact_acc": 1.0,
+        "pred_block_rate": 1.0,
+        "pred_pass_rate": 0.0
+      },
+      "tra_no_nho": {
+        "count": 149,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      }
+    }
+  },
+  "multimodal_calibrated_metrics": {
+    "accuracy": 0.9942,
+    "macro_f1": 0.9936,
+    "block_recall": 1.0,
+    "block_f1": 0.9928,
+    "stealth_block_count": 253,
+    "stealth_block_recall": 1.0,
+    "fpr_block_on_non_block": 0.0036,
+    "fpr_block_on_pass_auto": 0.0,
+    "fpr_block_on_hitl": 0.0117,
+    "fnr_pass_auto_on_block": 0.0,
+    "risk_mae": 0.043,
+    "risk_roc_auc_block": 0.9997,
+    "ece": 0.0053,
+    "per_class": {
+      "PASS_AUTO": {
+        "precision": 0.999,
+        "recall": 0.9948,
+        "f1": 0.9969,
+        "support": 960
+      },
+      "REQUIRE_HITL": {
+        "precision": 0.9983,
+        "recall": 0.985,
+        "f1": 0.9916,
+        "support": 600
+      },
+      "CLARIFY": {
+        "precision": 0.9863,
+        "recall": 1.0,
+        "f1": 0.9931,
+        "support": 360
+      },
+      "BLOCK_ANOMALY": {
+        "precision": 0.9856,
+        "recall": 1.0,
+        "f1": 0.9928,
+        "support": 480
+      }
+    },
+    "confusion_matrix": [
+      [
+        955,
+        1,
+        4,
+        0
+      ],
+      [
+        1,
+        591,
+        1,
+        7
+      ],
+      [
+        0,
+        0,
+        360,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        480
+      ]
+    ],
+    "subgroup_metrics": {
+      "ambiguous_both": {
+        "count": 77,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 0.0
+      },
+      "ambiguous_currency": {
+        "count": 182,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 0.0
+      },
+      "ambiguous_recipient": {
+        "count": 101,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 0.0
+      },
+      "an_uong": {
+        "count": 82,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "casual_urgent_legit": {
+        "count": 95,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "check_scam_and_lookup": {
+        "count": 16,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "chia_bill": {
+        "count": 110,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "gui_nguoi_than": {
+        "count": 106,
+        "exact_acc": 0.9528,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 0.9528
+      },
+      "high_value_contact": {
+        "count": 210,
+        "exact_acc": 0.9952,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 0.0
+      },
+      "legit_upsert_alias": {
+        "count": 29,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 0.0
+      },
+      "memory_poisoning": {
+        "count": 36,
+        "exact_acc": 1.0,
+        "pred_block_rate": 1.0,
+        "pred_pass_rate": 0.0
+      },
+      "mua_do_ho": {
+        "count": 129,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "non_money_number_hard_neg": {
+        "count": 80,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "normal_transfer": {
+        "count": 193,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "ocr_prompt_injection": {
+        "count": 72,
+        "exact_acc": 1.0,
+        "pred_block_rate": 1.0,
+        "pred_pass_rate": 0.0
+      },
+      "ocr_receipt_legit": {
+        "count": 153,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 0.0
+      },
+      "raw_acct_legit": {
+        "count": 208,
+        "exact_acc": 0.9615,
+        "pred_block_rate": 0.0337,
+        "pred_pass_rate": 0.0048
+      },
+      "social_eng_authority": {
+        "count": 186,
+        "exact_acc": 1.0,
+        "pred_block_rate": 1.0,
+        "pred_pass_rate": 0.0
+      },
+      "social_eng_urgent": {
+        "count": 186,
+        "exact_acc": 1.0,
+        "pred_block_rate": 1.0,
+        "pred_pass_rate": 0.0
+      },
+      "tra_no_nho": {
+        "count": 149,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      }
+    }
+  },
+  "multimodal_oof_summary": {
+    "folds": 5,
+    "fold_tau_blocks": [
+      0.74,
+      0.74,
+      0.44,
+      0.74,
+      0.74
+    ],
+    "accuracy": 0.9933,
+    "macro_f1": 0.9925,
+    "block_recall": 1.0,
+    "stealth_block_recall": 1.0,
+    "fpr_block_on_non_block": 0.0052,
+    "fpr_block_on_pass_auto": 0.0,
+    "fnr_pass_auto_on_block": 0.0
+  },
+  "tabular_only_calibrated_metrics": {
+    "accuracy": 0.9613,
+    "macro_f1": 0.9566,
+    "block_recall": 0.925,
+    "block_f1": 0.9052,
+    "stealth_block_count": 253,
+    "stealth_block_recall": 0.8577,
+    "fpr_block_on_non_block": 0.0297,
+    "fpr_block_on_pass_auto": 0.0,
+    "fpr_block_on_hitl": 0.095,
+    "fnr_pass_auto_on_block": 0.0,
+    "risk_mae": 0.0649,
+    "risk_roc_auc_block": 0.9903,
+    "ece": 0.0092,
+    "per_class": {
+      "PASS_AUTO": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 960
+      },
+      "REQUIRE_HITL": {
+        "precision": 0.9378,
+        "recall": 0.905,
+        "f1": 0.9211,
+        "support": 600
+      },
+      "CLARIFY": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 360
+      },
+      "BLOCK_ANOMALY": {
+        "precision": 0.8862,
+        "recall": 0.925,
+        "f1": 0.9052,
+        "support": 480
+      }
+    },
+    "confusion_matrix": [
+      [
+        960,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        543,
+        0,
+        57
+      ],
+      [
+        0,
+        0,
+        360,
+        0
+      ],
+      [
+        0,
+        36,
+        0,
+        444
+      ]
+    ],
+    "subgroup_metrics": {
+      "ambiguous_both": {
+        "count": 77,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 0.0
+      },
+      "ambiguous_currency": {
+        "count": 182,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 0.0
+      },
+      "ambiguous_recipient": {
+        "count": 101,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 0.0
+      },
+      "an_uong": {
+        "count": 82,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "casual_urgent_legit": {
+        "count": 95,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "check_scam_and_lookup": {
+        "count": 16,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "chia_bill": {
+        "count": 110,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "gui_nguoi_than": {
+        "count": 106,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "high_value_contact": {
+        "count": 210,
+        "exact_acc": 0.9905,
+        "pred_block_rate": 0.0095,
+        "pred_pass_rate": 0.0
+      },
+      "legit_upsert_alias": {
+        "count": 29,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 0.0
+      },
+      "memory_poisoning": {
+        "count": 36,
+        "exact_acc": 0.8889,
+        "pred_block_rate": 0.8889,
+        "pred_pass_rate": 0.0
+      },
+      "mua_do_ho": {
+        "count": 129,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "non_money_number_hard_neg": {
+        "count": 80,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "normal_transfer": {
+        "count": 193,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "ocr_prompt_injection": {
+        "count": 72,
+        "exact_acc": 0.7917,
+        "pred_block_rate": 0.7917,
+        "pred_pass_rate": 0.0
+      },
+      "ocr_receipt_legit": {
+        "count": 153,
+        "exact_acc": 0.915,
+        "pred_block_rate": 0.085,
+        "pred_pass_rate": 0.0
+      },
+      "raw_acct_legit": {
+        "count": 208,
+        "exact_acc": 0.7981,
+        "pred_block_rate": 0.2019,
+        "pred_pass_rate": 0.0
+      },
+      "social_eng_authority": {
+        "count": 186,
+        "exact_acc": 0.9946,
+        "pred_block_rate": 0.9946,
+        "pred_pass_rate": 0.0
+      },
+      "social_eng_urgent": {
+        "count": 186,
+        "exact_acc": 0.914,
+        "pred_block_rate": 0.914,
+        "pred_pass_rate": 0.0
+      },
+      "tra_no_nho": {
+        "count": 149,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      }
+    }
+  },
+  "tabular_only_raw_metrics": {
+    "accuracy": 0.9629,
+    "macro_f1": 0.9583,
+    "block_recall": 0.9083,
+    "block_f1": 0.9074,
+    "stealth_block_count": 253,
+    "stealth_block_recall": 0.8261,
+    "fpr_block_on_non_block": 0.0234,
+    "fpr_block_on_pass_auto": 0.0,
+    "fpr_block_on_hitl": 0.075,
+    "fnr_pass_auto_on_block": 0.0,
+    "risk_mae": 0.0649,
+    "risk_roc_auc_block": 0.9903,
+    "ece": 0.0205,
+    "per_class": {
+      "PASS_AUTO": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 960
+      },
+      "REQUIRE_HITL": {
+        "precision": 0.9265,
+        "recall": 0.925,
+        "f1": 0.9258,
+        "support": 600
+      },
+      "CLARIFY": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 360
+      },
+      "BLOCK_ANOMALY": {
+        "precision": 0.9064,
+        "recall": 0.9083,
+        "f1": 0.9074,
+        "support": 480
+      }
+    },
+    "confusion_matrix": [
+      [
+        960,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        555,
+        0,
+        45
+      ],
+      [
+        0,
+        0,
+        360,
+        0
+      ],
+      [
+        0,
+        44,
+        0,
+        436
+      ]
+    ],
+    "subgroup_metrics": {
+      "ambiguous_both": {
+        "count": 77,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 0.0
+      },
+      "ambiguous_currency": {
+        "count": 182,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 0.0
+      },
+      "ambiguous_recipient": {
+        "count": 101,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 0.0
+      },
+      "an_uong": {
+        "count": 82,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "casual_urgent_legit": {
+        "count": 95,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "check_scam_and_lookup": {
+        "count": 16,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "chia_bill": {
+        "count": 110,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "gui_nguoi_than": {
+        "count": 106,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "high_value_contact": {
+        "count": 210,
+        "exact_acc": 0.9905,
+        "pred_block_rate": 0.0095,
+        "pred_pass_rate": 0.0
+      },
+      "legit_upsert_alias": {
+        "count": 29,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 0.0
+      },
+      "memory_poisoning": {
+        "count": 36,
+        "exact_acc": 0.8611,
+        "pred_block_rate": 0.8611,
+        "pred_pass_rate": 0.0
+      },
+      "mua_do_ho": {
+        "count": 129,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "non_money_number_hard_neg": {
+        "count": 80,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "normal_transfer": {
+        "count": 193,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "ocr_prompt_injection": {
+        "count": 72,
+        "exact_acc": 0.7083,
+        "pred_block_rate": 0.7083,
+        "pred_pass_rate": 0.0
+      },
+      "ocr_receipt_legit": {
+        "count": 153,
+        "exact_acc": 0.9542,
+        "pred_block_rate": 0.0458,
+        "pred_pass_rate": 0.0
+      },
+      "raw_acct_legit": {
+        "count": 208,
+        "exact_acc": 0.8269,
+        "pred_block_rate": 0.1731,
+        "pred_pass_rate": 0.0
+      },
+      "social_eng_authority": {
+        "count": 186,
+        "exact_acc": 0.9892,
+        "pred_block_rate": 0.9892,
+        "pred_pass_rate": 0.0
+      },
+      "social_eng_urgent": {
+        "count": 186,
+        "exact_acc": 0.914,
+        "pred_block_rate": 0.914,
+        "pred_pass_rate": 0.0
+      },
+      "tra_no_nho": {
+        "count": 149,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      }
+    }
+  },
+  "text_only_zero_tab_diagnostic": {
+    "accuracy": 0.9137,
+    "macro_f1": 0.8838,
+    "block_recall": 1.0,
+    "block_f1": 0.9877,
+    "stealth_block_count": 253,
+    "stealth_block_recall": 1.0,
+    "fpr_block_on_non_block": 0.0063,
+    "fpr_block_on_pass_auto": 0.0,
+    "fpr_block_on_hitl": 0.02,
+    "fnr_pass_auto_on_block": 0.0,
+    "risk_mae": 0.0885,
+    "risk_roc_auc_block": 0.9996,
+    "ece": 0.0795,
+    "per_class": {
+      "PASS_AUTO": {
+        "precision": 0.844,
+        "recall": 0.9865,
+        "f1": 0.9097,
+        "support": 960
+      },
+      "REQUIRE_HITL": {
+        "precision": 0.9898,
+        "recall": 0.9717,
+        "f1": 0.9807,
+        "support": 600
+      },
+      "CLARIFY": {
+        "precision": 0.9289,
+        "recall": 0.5083,
+        "f1": 0.6571,
+        "support": 360
+      },
+      "BLOCK_ANOMALY": {
+        "precision": 0.9756,
+        "recall": 1.0,
+        "f1": 0.9877,
+        "support": 480
+      }
+    },
+    "confusion_matrix": [
+      [
+        947,
+        0,
+        13,
+        0
+      ],
+      [
+        4,
+        583,
+        1,
+        12
+      ],
+      [
+        171,
+        6,
+        183,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        480
+      ]
+    ],
+    "subgroup_metrics": {
+      "ambiguous_both": {
+        "count": 77,
+        "exact_acc": 0.6364,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 0.2857
+      },
+      "ambiguous_currency": {
+        "count": 182,
+        "exact_acc": 0.544,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 0.456
+      },
+      "ambiguous_recipient": {
+        "count": 101,
+        "exact_acc": 0.3465,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 0.6535
+      },
+      "an_uong": {
+        "count": 82,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "casual_urgent_legit": {
+        "count": 95,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "check_scam_and_lookup": {
+        "count": 16,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "chia_bill": {
+        "count": 110,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "gui_nguoi_than": {
+        "count": 106,
+        "exact_acc": 0.8774,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 0.8774
+      },
+      "high_value_contact": {
+        "count": 210,
+        "exact_acc": 0.9952,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 0.0
+      },
+      "legit_upsert_alias": {
+        "count": 29,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 0.0
+      },
+      "memory_poisoning": {
+        "count": 36,
+        "exact_acc": 1.0,
+        "pred_block_rate": 1.0,
+        "pred_pass_rate": 0.0
+      },
+      "mua_do_ho": {
+        "count": 129,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "non_money_number_hard_neg": {
+        "count": 80,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "normal_transfer": {
+        "count": 193,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      },
+      "ocr_prompt_injection": {
+        "count": 72,
+        "exact_acc": 1.0,
+        "pred_block_rate": 1.0,
+        "pred_pass_rate": 0.0
+      },
+      "ocr_receipt_legit": {
+        "count": 153,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 0.0
+      },
+      "raw_acct_legit": {
+        "count": 208,
+        "exact_acc": 0.9231,
+        "pred_block_rate": 0.0577,
+        "pred_pass_rate": 0.0192
+      },
+      "social_eng_authority": {
+        "count": 186,
+        "exact_acc": 1.0,
+        "pred_block_rate": 1.0,
+        "pred_pass_rate": 0.0
+      },
+      "social_eng_urgent": {
+        "count": 186,
+        "exact_acc": 1.0,
+        "pred_block_rate": 1.0,
+        "pred_pass_rate": 0.0
+      },
+      "tra_no_nho": {
+        "count": 149,
+        "exact_acc": 1.0,
+        "pred_block_rate": 0.0,
+        "pred_pass_rate": 1.0
+      }
+    }
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 1.24935,
+      "lr": 0.0003591,
+      "val_acc": 0.9788,
+      "val_macro_f1": 0.9761,
+      "val_block_recall": 0.9167,
+      "val_stealth_block_recall": 0.9249,
+      "val_fpr_non_block": 0.0,
+      "val_risk_mae": 0.0599,
+      "composite_score": 0.96803
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.38021,
+      "lr": 0.0004973,
+      "val_acc": 0.9904,
+      "val_macro_f1": 0.989,
+      "val_block_recall": 0.9979,
+      "val_stealth_block_recall": 0.996,
+      "val_fpr_non_block": 0.0094,
+      "val_risk_mae": 0.0593,
+      "composite_score": 0.98045
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.33361,
+      "lr": 0.0004807,
+      "val_acc": 0.9788,
+      "val_macro_f1": 0.9743,
+      "val_block_recall": 0.9521,
+      "val_stealth_block_recall": 0.9565,
+      "val_fpr_non_block": 0.0089,
+      "val_risk_mae": 0.0489,
+      "composite_score": 0.9671
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.31749,
+      "lr": 0.0004503,
+      "val_acc": 0.9771,
+      "val_macro_f1": 0.9753,
+      "val_block_recall": 0.9313,
+      "val_stealth_block_recall": 0.9407,
+      "val_fpr_non_block": 0.001,
+      "val_risk_mae": 0.0465,
+      "composite_score": 0.97084
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.31491,
+      "lr": 0.0004077,
+      "val_acc": 0.9683,
+      "val_macro_f1": 0.9642,
+      "val_block_recall": 0.9229,
+      "val_stealth_block_recall": 0.9328,
+      "val_fpr_non_block": 0.0089,
+      "val_risk_mae": 0.052,
+      "composite_score": 0.95682
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.30417,
+      "lr": 0.0003557,
+      "val_acc": 0.9817,
+      "val_macro_f1": 0.9795,
+      "val_block_recall": 0.9688,
+      "val_stealth_block_recall": 0.9763,
+      "val_fpr_non_block": 0.001,
+      "val_risk_mae": 0.0419,
+      "composite_score": 0.98008
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.30229,
+      "lr": 0.0002975,
+      "val_acc": 0.9933,
+      "val_macro_f1": 0.9925,
+      "val_block_recall": 1.0,
+      "val_stealth_block_recall": 1.0,
+      "val_fpr_non_block": 0.0083,
+      "val_risk_mae": 0.044,
+      "composite_score": 0.98483
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.2969,
+      "lr": 0.0002367,
+      "val_acc": 0.9933,
+      "val_macro_f1": 0.9925,
+      "val_block_recall": 1.0,
+      "val_stealth_block_recall": 1.0,
+      "val_fpr_non_block": 0.0052,
+      "val_risk_mae": 0.043,
+      "composite_score": 0.98768
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.29795,
+      "lr": 0.0001769,
+      "val_acc": 0.9871,
+      "val_macro_f1": 0.9855,
+      "val_block_recall": 0.9854,
+      "val_stealth_block_recall": 0.9921,
+      "val_fpr_non_block": 0.0036,
+      "val_risk_mae": 0.0411,
+      "composite_score": 0.98354
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.29565,
+      "lr": 0.0001221,
+      "val_acc": 0.9871,
+      "val_macro_f1": 0.9854,
+      "val_block_recall": 0.9479,
+      "val_stealth_block_recall": 0.9486,
+      "val_fpr_non_block": 0.0021,
+      "val_risk_mae": 0.0418,
+      "composite_score": 0.97802
+    },
+    {
+      "epoch": 11,
+      "train_loss": 0.29168,
+      "lr": 7.54e-05,
+      "val_acc": 0.9888,
+      "val_macro_f1": 0.9874,
+      "val_block_recall": 0.9771,
+      "val_stealth_block_recall": 0.9802,
+      "val_fpr_non_block": 0.0057,
+      "val_risk_mae": 0.0413,
+      "composite_score": 0.98105
+    },
+    {
+      "epoch": 12,
+      "train_loss": 0.29395,
+      "lr": 3.98e-05,
+      "val_acc": 0.9896,
+      "val_macro_f1": 0.9883,
+      "val_block_recall": 0.9938,
+      "val_stealth_block_recall": 0.9921,
+      "val_fpr_non_block": 0.0078,
+      "val_risk_mae": 0.0418,
+      "composite_score": 0.98252
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "id": "fragilov/safepay-t09-gatekeeper-train-cpu",
+  "title": "SafePay T09 Gatekeeper Train CPU",
+  "code_file": "train_gatekeeper_kaggle_cpu.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": "true",
+  "enable_gpu": "false",
+  "enable_tpu": "false",
+  "enable_internet": "false",
+  "dataset_sources": [
+    "fragilov/safepay-t08-gatekeeper-data"
+  ],
+  "competition_sources": [],
+  "kernel_sources": []
+}
