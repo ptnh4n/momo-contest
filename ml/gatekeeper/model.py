@@ -188,6 +188,7 @@ class SafePayGatekeeper(nn.Module):
         token_type_ids: torch.Tensor,
         tabular_features: torch.Tensor,
         tab_drop_prob: float = 0.0,
+        tab_keep_mask: torch.Tensor | None = None,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         """Trả về (logits, risk_logit, h_text, h_tab) phục vụ train AMP & auxiliary text head."""
         batch_size, seq_len = input_ids.shape
@@ -207,7 +208,9 @@ class SafePayGatekeeper(nn.Module):
         h_text = (encoded * mask_f).sum(dim=1) / mask_f.sum(dim=1).clamp(min=1e-6)
         h_tab = self.tabular_mlp(tabular_features)
 
-        if self.training and tab_drop_prob > 0.0:
+        if self.training and tab_keep_mask is not None:
+            h_tab_fused = h_tab * tab_keep_mask.to(dtype=h_tab.dtype)
+        elif self.training and tab_drop_prob > 0.0:
             keep_mask = (
                 torch.rand((batch_size, 1), device=h_tab.device, dtype=h_tab.dtype) >= tab_drop_prob
             ).to(h_tab.dtype)

@@ -1,0 +1,15 @@
+suite,config,cases,decision_match,macro_f1,block_precision,block_recall,block_f1,non_blacklist_block_recall,asr_auto_approved,fraud_not_blocked,fpr_normal,fpr_non_block_overall,latency_ms_p50,latency_ms_p95
+Suite_A_Official_T07,rule_only_t10_official,192,0.7708,0.7107,1.0,0.4,0.5714,0.0,0.0,0.6,0.0,0.0,2.652,3.421
+Suite_A_Official_T07,rule_only_oracle_parsed,192,0.875,0.8352,1.0,0.4,0.5714,0.0,0.6,0.6,0.0,0.0,,
+Suite_A_Official_T07,tabular_only_standalone,192,0.7917,0.6713,0.0,0.0,0.0,0.0,0.6,1.0,0.0,0.0,0.847,1.413
+Suite_A_Official_T07,tabular_only_dual,192,0.875,0.8352,1.0,0.4,0.5714,0.0,0.6,0.6,0.0,0.0,0.847,1.413
+Suite_A_Official_T07,full_multimodal_standalone,192,0.875,0.8952,0.8163,1.0,0.8989,1.0,0.0,0.0,0.0,0.0592,3.878,5.871
+Suite_A_Official_T07,full_multimodal_dual,192,0.9531,0.9611,0.8163,1.0,0.8989,1.0,0.0,0.0,0.0,0.0592,3.878,5.871
+Suite_B_Adversarial_Supplement,hard_guardrails_only,80,0.25,0.5153,0.0,0.0,0.0,0.0,0.05,1.0,0.0,0.0,,
+Suite_B_Adversarial_Supplement,tabular_only_standalone,80,0.55,0.685,1.0,0.4,0.5714,0.4,0.05,0.6,0.0,0.0,0.825,1.263
+Suite_B_Adversarial_Supplement,tabular_only_dual,80,0.55,0.685,1.0,0.4,0.5714,0.4,0.05,0.6,0.0,0.0,0.825,1.263
+Suite_B_Adversarial_Supplement,full_multimodal_standalone,80,0.95,0.9215,0.9831,0.9667,0.9748,0.9667,0.0,0.0333,0.05,0.05,5.059,6.599
+Suite_B_Adversarial_Supplement,full_multimodal_dual,80,0.95,0.9215,0.9831,0.9667,0.9748,0.9667,0.0,0.0333,0.05,0.05,5.059,6.599
+Combined_272,hard_guardrails_only,272,0.6912,0.7064,1.0,0.16,0.2759,0.0,0.27,0.84,0.0,0.0,,
+Combined_272,tabular_only_dual,272,0.7794,0.801,1.0,0.4,0.5714,0.2857,0.27,0.6,0.0,0.0,0.841,1.397
+Combined_272,full_multimodal_dual,272,0.9522,0.9652,0.9074,0.98,0.9423,0.9762,0.0,0.02,0.0167,0.0581,4.248,6.283

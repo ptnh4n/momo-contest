@@ -76,7 +76,9 @@ class TrainConfig:
     lambda_risk: float = 0.35
     aux_text_weight: float = 0.30
     grad_clip: float = 1.0
+    min_epochs_for_best: int = 5
     early_stopping_patience: int = 5
+    use_amp: bool = False
     seed: int = 42
 
 
@@ -379,7 +381,7 @@ def train_multimodal_gatekeeper(
         min_lr_ratio=cfg.min_lr / max(1e-8, cfg.lr),
     )
 
-    use_amp = device.type == "cuda"
+    use_amp = bool(cfg.use_amp and device.type == "cuda")
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
 
     best_score = -1e9
@@ -405,16 +407,30 @@ def train_multimodal_gatekeeper(
             risks = batch["risks"].to(device, non_blocking=True)
 
             optimizer.zero_grad(set_to_none=True)
+            if cfg.tab_drop_prob > 0.0:
+                rand_keep = torch.rand((labels.shape[0], 1), device=device) >= cfg.tab_drop_prob
+                is_clarify = (labels == 2).unsqueeze(1)
+                tab_keep_mask = (rand_keep | is_clarify).float()
+            else:
+                tab_keep_mask = None
+
             with torch.amp.autocast("cuda", enabled=use_amp):
                 logits, risk_logit, h_text, _ = model.forward_features(
-                    ids, mask, ttype, tab, tab_drop_prob=cfg.tab_drop_prob
+                    ids,
+                    mask,
+                    ttype,
+                    tab,
+                    tab_drop_prob=cfg.tab_drop_prob,
+                    tab_keep_mask=tab_keep_mask,
                 )
                 loss_cls = ce_loss_fn(logits, labels)
                 loss_risk = bce_logits_fn(risk_logit, risks)
                 loss = loss_cls + cfg.lambda_risk * loss_risk
                 if cfg.aux_text_weight > 0.0:
-                    aux_logits = aux_text_head(h_text)
-                    loss = loss + cfg.aux_text_weight * ce_loss_fn(aux_logits, labels)
+                    non_clarify = labels != 2
+                    if bool(non_clarify.any()):
+                        aux_logits = aux_text_head(h_text[non_clarify])
+                        loss = loss + cfg.aux_text_weight * ce_loss_fn(aux_logits, labels[non_clarify])
 
             scaler.scale(loss).backward()
             scaler.unscale_(optimizer)
@@ -422,9 +438,11 @@ def train_multimodal_gatekeeper(
                 list(model.parameters()) + list(aux_text_head.parameters()),
                 cfg.grad_clip,
             )
+            scale_before = scaler.get_scale() if use_amp else 1.0
             scaler.step(optimizer)
             scaler.update()
-            scheduler.step()
+            if (not use_amp) or scaler.get_scale() >= scale_before:
+                scheduler.step()
 
             ep_loss += float(loss.item())
             ep_batches += 1
@@ -465,21 +483,23 @@ def train_multimodal_gatekeeper(
             f"| Stealth={val_m['stealth_block_recall']:.4f} | FPR={val_m['fpr_block_on_non_block']:.4f}"
         )
 
-        if composite > best_score:
-            best_score = composite
-            best_epoch = epoch
-            epochs_no_improve = 0
-            best_state_dict = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
-            best_val_outputs = (val_logits, val_risks, val_true_ids, val_true_risks)
-            best_raw_metrics = val_m
-        else:
-            epochs_no_improve += 1
-            if epoch >= 8 and epochs_no_improve >= cfg.early_stopping_patience:
-                print(
-                    f"[{cfg.name}] Early stopping at epoch {epoch} "
-                    f"(best_epoch={best_epoch}, best_score={best_score:.5f})"
-                )
-                break
+        eff_min_epoch = min(cfg.min_epochs_for_best, cfg.epochs)
+        if epoch >= eff_min_epoch:
+            if composite > best_score:
+                best_score = composite
+                best_epoch = epoch
+                epochs_no_improve = 0
+                best_state_dict = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+                best_val_outputs = (val_logits, val_risks, val_true_ids, val_true_risks)
+                best_raw_metrics = val_m
+            else:
+                epochs_no_improve += 1
+                if epoch >= max(8, eff_min_epoch + 3) and epochs_no_improve >= cfg.early_stopping_patience:
+                    print(
+                        f"[{cfg.name}] Early stopping at epoch {epoch} "
+                        f"(best_epoch={best_epoch}, best_score={best_score:.5f})"
+                    )
+                    break
 
     assert best_state_dict is not None and best_val_outputs is not None and best_raw_metrics is not None
     model.cpu()

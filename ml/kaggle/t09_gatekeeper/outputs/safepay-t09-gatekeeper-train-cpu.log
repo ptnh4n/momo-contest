@@ -1,50 +1,33 @@
-[{"stream_name":"stdout","time":12.148406041,"data":"Using CPU threads=4, cpu_count=4\n"}
-,{"stream_name":"stdout","time":12.424548182,"data":"Parameter Budget: {\"vocab_size\": 16000, \"tabular_input_dim\": 14, \"embedding_params\": 1074432, \"token_embedding_only\": 1024000, \"encoder_params\": 3159552, \"tabular_params\": 10432, \"fusion_heads_params\": 2245, \"total_params\": 4246661, \"tabular_only_params\": 10885, \"embedding_limit\": 2000000, \"total_limit\": 20000000, \"fp32_size_mb\": 16.2, \"est_onnx_int8_mb\": 4.05}\n"}
-,{"stream_name":"stdout","time":12.978680495999999,"data":"Loaded train=13600, val=2400\n"}
-,{"stream_name":"stdout","time":12.978720245,"data":"\n"}
-,{"stream_name":"stdout","time":12.978724338,"data":"=== Training cfg_a_balanced ===\n"}
-,{"stream_name":"stdout","time":187.088796513,"data":"[cfg_a_balanced] Ep 01/14 | loss=1.1451 | F1=0.9874 | BLK_rec=1.0000 | Stealth=1.0000 | FPR=0.0063\n"}
-,{"stream_name":"stdout","time":351.608695205,"data":"[cfg_a_balanced] Ep 02/14 | loss=0.3537 | F1=0.9617 | BLK_rec=0.8438 | Stealth=0.8617 | FPR=0.0000\n"}
-,{"stream_name":"stdout","time":514.574291949,"data":"[cfg_a_balanced] Ep 03/14 | loss=0.3120 | F1=0.9486 | BLK_rec=0.9000 | Stealth=0.9170 | FPR=0.0000\n"}
-,{"stream_name":"stdout","time":677.550881882,"data":"[cfg_a_balanced] Ep 04/14 | loss=0.3055 | F1=0.9874 | BLK_rec=0.9542 | Stealth=0.9526 | FPR=0.0000\n"}
-,{"stream_name":"stdout","time":840.223415558,"data":"[cfg_a_balanced] Ep 05/14 | loss=0.3004 | F1=0.9749 | BLK_rec=0.9208 | Stealth=0.9328 | FPR=0.0005\n"}
-,{"stream_name":"stdout","time":1002.99247374,"data":"[cfg_a_balanced] Ep 06/14 | loss=0.2928 | F1=0.9905 | BLK_rec=1.0000 | Stealth=1.0000 | FPR=0.0073\n"}
-,{"stream_name":"stdout","time":1165.328908068,"data":"[cfg_a_balanced] Ep 07/14 | loss=0.2928 | F1=0.9931 | BLK_rec=0.9812 | Stealth=0.9802 | FPR=0.0005\n"}
-,{"stream_name":"stdout","time":1328.37676626,"data":"[cfg_a_balanced] Ep 08/14 | loss=0.2896 | F1=0.9776 | BLK_rec=0.9083 | Stealth=0.9209 | FPR=0.0000\n"}
-,{"stream_name":"stdout","time":1491.721097917,"data":"[cfg_a_balanced] Ep 09/14 | loss=0.2873 | F1=0.9881 | BLK_rec=0.9500 | Stealth=0.9526 | FPR=0.0000\n"}
-,{"stream_name":"stdout","time":1655.924773913,"data":"[cfg_a_balanced] Ep 10/14 | loss=0.2862 | F1=0.9853 | BLK_rec=0.9375 | Stealth=0.9447 | FPR=0.0000\n"}
-,{"stream_name":"stdout","time":1825.18861241,"data":"[cfg_a_balanced] Ep 11/14 | loss=0.2837 | F1=0.9872 | BLK_rec=0.9500 | Stealth=0.9526 | FPR=0.0010\n"}
-,{"stream_name":"stdout","time":1825.18865993,"data":"[cfg_a_balanced] Early stopping at epoch 11 (best_epoch=7, best_score=0.98903)\n"}
-,{"stream_name":"stdout","time":1849.261637332,"data":"[cfg_a_balanced] Calibrated: MacroF1=0.9936 | BLK_rec=0.9854 | Stealth=0.9881 | FPR=0.0010 | FPR_PASS=0.0000 | FNR_PASS=0.0000\n"}
-,{"stream_name":"stdout","time":1849.261679725,"data":"\n"}
-,{"stream_name":"stdout","time":1849.261686159,"data":"=== Training cfg_b_reg_strong ===\n"}
-,{"stream_name":"stdout","time":2017.65815971,"data":"[cfg_b_reg_strong] Ep 01/14 | loss=1.2493 | F1=0.9761 | BLK_rec=0.9167 | Stealth=0.9249 | FPR=0.0000\n"}
-,{"stream_name":"stdout","time":2184.815297488,"data":"[cfg_b_reg_strong] Ep 02/14 | loss=0.3802 | F1=0.9890 | BLK_rec=0.9979 | Stealth=0.9960 | FPR=0.0094\n"}
-,{"stream_name":"stdout","time":2351.760203458,"data":"[cfg_b_reg_strong] Ep 03/14 | loss=0.3336 | F1=0.9743 | BLK_rec=0.9521 | Stealth=0.9565 | FPR=0.0089\n"}
-,{"stream_name":"stdout","time":2518.238088594,"data":"[cfg_b_reg_strong] Ep 04/14 | loss=0.3175 | F1=0.9753 | BLK_rec=0.9313 | Stealth=0.9407 | FPR=0.0010\n"}
-,{"stream_name":"stdout","time":2697.513988631,"data":"[cfg_b_reg_strong] Ep 05/14 | loss=0.3149 | F1=0.9642 | BLK_rec=0.9229 | Stealth=0.9328 | FPR=0.0089\n"}
-,{"stream_name":"stdout","time":2869.594776351,"data":"[cfg_b_reg_strong] Ep 06/14 | loss=0.3042 | F1=0.9795 | BLK_rec=0.9688 | Stealth=0.9763 | FPR=0.0010\n"}
-,{"stream_name":"stdout","time":3038.529108778,"data":"[cfg_b_reg_strong] Ep 07/14 | loss=0.3023 | F1=0.9925 | BLK_rec=1.0000 | Stealth=1.0000 | FPR=0.0083\n"}
-,{"stream_name":"stdout","time":3207.050899617,"data":"[cfg_b_reg_strong] Ep 08/14 | loss=0.2969 | F1=0.9925 | BLK_rec=1.0000 | Stealth=1.0000 | FPR=0.0052\n"}
-,{"stream_name":"stdout","time":3376.370645105,"data":"[cfg_b_reg_strong] Ep 09/14 | loss=0.2979 | F1=0.9855 | BLK_rec=0.9854 | Stealth=0.9921 | FPR=0.0036\n"}
-,{"stream_name":"stdout","time":3545.725681759,"data":"[cfg_b_reg_strong] Ep 10/14 | loss=0.2957 | F1=0.9854 | BLK_rec=0.9479 | Stealth=0.9486 | FPR=0.0021\n"}
-,{"stream_name":"stdout","time":3713.074195984,"data":"[cfg_b_reg_strong] Ep 11/14 | loss=0.2917 | F1=0.9874 | BLK_rec=0.9771 | Stealth=0.9802 | FPR=0.0057\n"}
-,{"stream_name":"stdout","time":3879.060852902,"data":"[cfg_b_reg_strong] Ep 12/14 | loss=0.2939 | F1=0.9883 | BLK_rec=0.9938 | Stealth=0.9921 | FPR=0.0078\n"}
-,{"stream_name":"stdout","time":3879.060917172,"data":"[cfg_b_reg_strong] Early stopping at epoch 12 (best_epoch=8, best_score=0.98768)\n"}
-,{"stream_name":"stdout","time":3902.686403896,"data":"[cfg_b_reg_strong] Calibrated: MacroF1=0.9936 | BLK_rec=1.0000 | Stealth=1.0000 | FPR=0.0036 | FPR_PASS=0.0000 | FNR_PASS=0.0000\n"}
-,{"stream_name":"stdout","time":3902.686499334,"data":"\n"}
-,{"stream_name":"stdout","time":3902.686505968,"data":"\u003e\u003e\u003e Winning config: cfg_b_reg_strong (selection_score=0.99696)\n"}
-,{"stream_name":"stdout","time":3902.686510556,"data":"\n"}
-,{"stream_name":"stdout","time":3902.686550514,"data":"=== Training Tabular-Only Baseline ===\n"}
-,{"stream_name":"stdout","time":3940.841667538,"data":"[TabularOnly] Calibrated: MacroF1=0.9566 | BLK_rec=0.9250 | Stealth=0.8577 | FPR=0.0297\n"}
-,{"stream_name":"stdout","time":3940.841715421,"data":"\n"}
-,{"stream_name":"stdout","time":3940.841723012,"data":"=== Text-Only (Zero-Tabular) Diagnostic on Winner ===\n"}
-,{"stream_name":"stdout","time":3950.244612002,"data":"[TextOnlyDiag] MacroF1=0.8838 | BLK_rec=1.0000 | Stealth=1.0000 | FPR=0.0063\n"}
-,{"stream_name":"stdout","time":3950.285653058,"data":"All T09 CPU training outputs saved in /kaggle/working\n"}
-,{"stream_name":"stderr","time":3954.221963462,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
-,{"stream_name":"stderr","time":3954.222000828,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
-,{"stream_name":"stderr","time":3954.556019031,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
-,{"stream_name":"stderr","time":3954.556048814,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
-,{"stream_name":"stderr","time":3955.456796633,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
-,{"stream_name":"stderr","time":3956.704173687,"data":"[NbConvertApp] Writing 311146 bytes to __results__.html\n"}
+[{"stream_name":"stdout","time":12.265362796,"data":"Using CPU threads=4, cpu_count=4\n"}
+,{"stream_name":"stdout","time":12.555620932,"data":"Parameter Budget: {\"vocab_size\": 16000, \"tabular_input_dim\": 14, \"embedding_params\": 1074432, \"token_embedding_only\": 1024000, \"encoder_params\": 3159552, \"tabular_params\": 10432, \"fusion_heads_params\": 2245, \"total_params\": 4246661, \"tabular_only_params\": 10885, \"embedding_limit\": 2000000, \"total_limit\": 20000000, \"fp32_size_mb\": 16.2, \"est_onnx_int8_mb\": 4.05}\n"}
+,{"stream_name":"stdout","time":13.198572997,"data":"Loaded train=13600, val=2400\n"}
+,{"stream_name":"stdout","time":13.198615374,"data":"\n"}
+,{"stream_name":"stdout","time":13.198621122,"data":"=== Training cfg_a_balanced ===\n"}
+,{"stream_name":"stdout","time":160.730746358,"data":"[cfg_a_balanced] Ep 01/10 | loss=1.0437 | F1=0.9950 | BLK_rec=1.0000 | Stealth=1.0000 | FPR=0.0031\n"}
+,{"stream_name":"stdout","time":299.700481211,"data":"[cfg_a_balanced] Ep 02/10 | loss=0.2978 | F1=0.9908 | BLK_rec=0.9938 | Stealth=0.9926 | FPR=0.0083\n"}
+,{"stream_name":"stdout","time":437.978286564,"data":"[cfg_a_balanced] Ep 03/10 | loss=0.2832 | F1=0.9901 | BLK_rec=0.9958 | Stealth=0.9963 | FPR=0.0089\n"}
+,{"stream_name":"stdout","time":576.104863806,"data":"[cfg_a_balanced] Ep 04/10 | loss=0.2827 | F1=0.9824 | BLK_rec=0.9896 | Stealth=0.9890 | FPR=0.0167\n"}
+,{"stream_name":"stdout","time":714.96601729,"data":"[cfg_a_balanced] Ep 05/10 | loss=0.2814 | F1=0.9766 | BLK_rec=1.0000 | Stealth=1.0000 | FPR=0.0250\n"}
+,{"stream_name":"stdout","time":854.171533206,"data":"[cfg_a_balanced] Ep 06/10 | loss=0.2812 | F1=0.9818 | BLK_rec=1.0000 | Stealth=1.0000 | FPR=0.0177\n"}
+,{"stream_name":"stdout","time":991.638512403,"data":"[cfg_a_balanced] Ep 07/10 | loss=0.2797 | F1=0.9812 | BLK_rec=1.0000 | Stealth=1.0000 | FPR=0.0198\n"}
+,{"stream_name":"stdout","time":1128.592317809,"data":"[cfg_a_balanced] Ep 08/10 | loss=0.2798 | F1=0.9812 | BLK_rec=1.0000 | Stealth=1.0000 | FPR=0.0198\n"}
+,{"stream_name":"stdout","time":1265.392028248,"data":"[cfg_a_balanced] Ep 09/10 | loss=0.2793 | F1=0.9812 | BLK_rec=1.0000 | Stealth=1.0000 | FPR=0.0198\n"}
+,{"stream_name":"stdout","time":1402.708491906,"data":"[cfg_a_balanced] Ep 10/10 | loss=0.2796 | F1=0.9822 | BLK_rec=1.0000 | Stealth=1.0000 | FPR=0.0187\n"}
+,{"stream_name":"stdout","time":1402.708540279,"data":"[cfg_a_balanced] Early stopping at epoch 10 (best_epoch=6, best_score=0.97172)\n"}
+,{"stream_name":"stdout","time":1421.367935859,"data":"[cfg_a_balanced] Calibrated: MacroF1=0.9832 | BLK_rec=1.0000 | Stealth=1.0000 | FPR=0.0161 | FPR_PASS=0.0000 | FNR_PASS=0.0000\n"}
+,{"stream_name":"stdout","time":1421.367980957,"data":"\n"}
+,{"stream_name":"stdout","time":1421.367989448,"data":"\u003e\u003e\u003e Winning config: cfg_a_balanced (selection_score=0.98936)\n"}
+,{"stream_name":"stdout","time":1421.367995761,"data":"\n"}
+,{"stream_name":"stdout","time":1421.368000823,"data":"=== Training Tabular-Only Baseline ===\n"}
+,{"stream_name":"stdout","time":1444.347241338,"data":"[TabularOnly] Calibrated: MacroF1=0.9295 | BLK_rec=0.8063 | Stealth=0.6875 | FPR=0.0292\n"}
+,{"stream_name":"stdout","time":1444.347291767,"data":"\n"}
+,{"stream_name":"stdout","time":1444.347299079,"data":"=== Text-Only (Zero-Tabular) Diagnostic on Winner ===\n"}
+,{"stream_name":"stdout","time":1452.64865949,"data":"[TextOnlyDiag] MacroF1=0.6915 | BLK_rec=1.0000 | Stealth=1.0000 | FPR=0.0182\n"}
+,{"stream_name":"stdout","time":1452.692856873,"data":"All T09 CPU training outputs saved in /kaggle/working\n"}
+,{"stream_name":"stderr","time":1457.032098794,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":1457.032159891,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":1457.427604188,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":1457.427633908,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":1458.523839678,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":1459.881968686,"data":"[NbConvertApp] Writing 309971 bytes to __results__.html\n"}
 ]

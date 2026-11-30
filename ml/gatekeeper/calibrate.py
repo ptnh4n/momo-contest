@@ -280,7 +280,7 @@ def _grid_search_thresholds(
     best_cal: dict[str, Any] | None = None
     feasible_found = False
 
-    tau_blocks = [round(0.30 + 0.02 * k, 2) for k in range(31)]  # 0.30 .. 0.90
+    tau_blocks = [round(0.90 - 0.02 * k, 2) for k in range(21)]  # 0.90 down to 0.50
     tau_block_risks = [0.0, 0.45, 0.55]
     tau_passes = [0.50, 0.60, 0.70, 0.80]
     max_pass_risks = [0.18, 0.25, 0.35]

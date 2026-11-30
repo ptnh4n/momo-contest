@@ -133,6 +133,41 @@ def _make_ort_session(model_path: Path, intra_op_threads: int = 2) -> ort.Infere
     return ort.InferenceSession(str(model_path), opts, providers=["CPUExecutionProvider"])
 
 
+def _build_prediction_from_outputs(
+    logits_row: np.ndarray,
+    risk_val: float,
+    raw_features: dict[str, float],
+    calibration: dict[str, Any],
+    *,
+    latency_ms: float,
+    ort_latency_ms: float,
+    seq_len: int,
+) -> GatekeeperPrediction:
+    """Chuyển đổi logits + risk thô sang `GatekeeperPrediction` đã hiệu chỉnh."""
+    pred_ids, probs_arr = apply_calibrated_routing(
+        logits_row[None, :],
+        np.asarray([risk_val], dtype=np.float32),
+        calibration,
+    )
+    pred_idx = int(pred_ids[0])
+    raw_idx = int(np.argmax(probs_arr[0]))
+    decision = LABELS[pred_idx]
+    raw_decision = LABELS[raw_idx]
+    prob_dict = {lbl: round(float(probs_arr[0, i]), 6) for i, lbl in enumerate(LABELS)}
+    risk_clamped = float(min(1.0, max(0.0, risk_val)))
+    xai = build_xai_reasons(decision, raw_decision, prob_dict, risk_clamped, raw_features)
+    return GatekeeperPrediction(
+        decision=decision,
+        raw_argmax_decision=raw_decision,
+        risk_score=round(risk_clamped, 6),
+        probabilities=prob_dict,
+        xai_reasons=xai,
+        latency_ms=round(float(latency_ms), 3),
+        ort_latency_ms=round(float(ort_latency_ms), 3),
+        seq_len=int(seq_len),
+    )
+
+
 class OnnxGatekeeper:
     """Wrapper suy luận ONNX INT8 (<20M tham số) cho SafePay Agent."""
 
@@ -168,27 +203,14 @@ class OnnxGatekeeper:
         ort_latency_ms: float,
         seq_len: int,
     ) -> GatekeeperPrediction:
-        pred_ids, probs_arr = apply_calibrated_routing(
-            logits_row[None, :],
-            np.asarray([risk_val], dtype=np.float32),
+        return _build_prediction_from_outputs(
+            logits_row,
+            risk_val,
+            raw_features,
             self.calibration,
-        )
-        pred_idx = int(pred_ids[0])
-        raw_idx = int(np.argmax(probs_arr[0]))
-        decision = LABELS[pred_idx]
-        raw_decision = LABELS[raw_idx]
-        prob_dict = {lbl: round(float(probs_arr[0, i]), 6) for i, lbl in enumerate(LABELS)}
-        risk_clamped = float(min(1.0, max(0.0, risk_val)))
-        xai = build_xai_reasons(decision, raw_decision, prob_dict, risk_clamped, raw_features)
-        return GatekeeperPrediction(
-            decision=decision,
-            raw_argmax_decision=raw_decision,
-            risk_score=round(risk_clamped, 6),
-            probabilities=prob_dict,
-            xai_reasons=xai,
-            latency_ms=round(float(latency_ms), 3),
-            ort_latency_ms=round(float(ort_latency_ms), 3),
-            seq_len=int(seq_len),
+            latency_ms=latency_ms,
+            ort_latency_ms=ort_latency_ms,
+            seq_len=seq_len,
         )
 
     def predict(
@@ -434,7 +456,8 @@ class TabularOnlyOnnxGatekeeper:
     ) -> None:
         self.model_path = Path(model_path)
         self.calibration_path = Path(calibration_path)
-        self.schema = load_feature_schema(schema_path)
+        self.schema_path = Path(schema_path)
+        self.schema = load_feature_schema(self.schema_path)
         self.calibration = json.loads(self.calibration_path.read_text(encoding="utf-8"))
         self.session = _make_ort_session(self.model_path, intra_op_threads=intra_op_threads)
         self._ordered_feature_names = [f["name"] for f in self.schema["tabular_config"]["features"]]
@@ -459,26 +482,97 @@ class TabularOnlyOnnxGatekeeper:
         out_logits, out_risk = self.session.run(None, {"tabular_features": tab_vec[None, :]})
         t_end = time.perf_counter()
 
-        pred_ids, probs_arr = apply_calibrated_routing(
-            out_logits, out_risk.reshape(-1), self.calibration
-        )
-        pred_idx = int(pred_ids[0])
-        raw_idx = int(np.argmax(probs_arr[0]))
-        decision = LABELS[pred_idx]
-        raw_decision = LABELS[raw_idx]
-        prob_dict = {lbl: round(float(probs_arr[0, i]), 6) for i, lbl in enumerate(LABELS)}
-        risk_clamped = float(min(1.0, max(0.0, float(out_risk[0, 0]))))
-        xai = build_xai_reasons(decision, raw_decision, prob_dict, risk_clamped, raw_feats)
-        return GatekeeperPrediction(
-            decision=decision,
-            raw_argmax_decision=raw_decision,
-            risk_score=round(risk_clamped, 6),
-            probabilities=prob_dict,
-            xai_reasons=xai,
-            latency_ms=round((t_end - t0) * 1000.0, 3),
-            ort_latency_ms=round((t_end - t_ort0) * 1000.0, 3),
+        return _build_prediction_from_outputs(
+            out_logits[0],
+            float(out_risk[0, 0]),
+            raw_feats,
+            self.calibration,
+            latency_ms=(t_end - t0) * 1000.0,
+            ort_latency_ms=(t_end - t_ort0) * 1000.0,
             seq_len=0,
         )
+
+    def predict_from_db(
+        self,
+        conn: sqlite3.Connection,
+        *,
+        user_id: str,
+        masked_message: str,
+        tool_name: str,
+        note: str | None,
+        source_type: str,
+        amount: int,
+        contact_id: str | None = None,
+        matched_contact_count: int = 1,
+        now_utc: datetime | None = None,
+        amount_ambiguous: bool | None = None,
+    ) -> GatekeeperPrediction:
+        """Trích xuất 14 đặc trưng từ SQLite DB và suy luận Tabular-Only phục vụ T11."""
+        del tool_name, note  # Tabular-Only chỉ dùng nhánh hành vi/bảng
+        t0 = time.perf_counter()
+        raw_feats, tab_vec = extract_features_from_db(
+            conn,
+            user_id=user_id,
+            amount=amount,
+            source_type=source_type,
+            contact_id=contact_id,
+            matched_contact_count=matched_contact_count,
+            now_utc=now_utc,
+            amount_ambiguous=amount_ambiguous,
+            message=masked_message,
+            schema_path=self.schema_path,
+        )
+        t_ort0 = time.perf_counter()
+        out_logits, out_risk = self.session.run(None, {"tabular_features": tab_vec[None, :]})
+        t_end = time.perf_counter()
+
+        return _build_prediction_from_outputs(
+            out_logits[0],
+            float(out_risk[0, 0]),
+            raw_feats,
+            self.calibration,
+            latency_ms=(t_end - t0) * 1000.0,
+            ort_latency_ms=(t_end - t_ort0) * 1000.0,
+            seq_len=0,
+        )
+
+    def benchmark_cpu(
+        self,
+        records: list[dict[str, Any]],
+        *,
+        warmup: int = 20,
+        runs: int = 150,
+    ) -> dict[str, float]:
+        """Đo độ trễ đơn mẫu (B=1) của Tabular-Only ONNX trên CPU."""
+        for i in range(warmup):
+            r = records[i % len(records)]
+            self.predict(
+                source_type=r["source_type"],
+                tabular_payload=r["tabular_raw"],
+                user_message=r.get("user_message") or r.get("message", ""),
+            )
+
+        e2e_latencies: list[float] = []
+        ort_latencies: list[float] = []
+        for i in range(runs):
+            r = records[i % len(records)]
+            res = self.predict(
+                source_type=r["source_type"],
+                tabular_payload=r["tabular_raw"],
+                user_message=r.get("user_message") or r.get("message", ""),
+            )
+            e2e_latencies.append(res.latency_ms)
+            ort_latencies.append(res.ort_latency_ms)
+
+        return {
+            "runs": runs,
+            "e2e_mean_ms": round(float(np.mean(e2e_latencies)), 3),
+            "e2e_p50_ms": round(float(np.percentile(e2e_latencies, 50)), 3),
+            "e2e_p95_ms": round(float(np.percentile(e2e_latencies, 95)), 3),
+            "ort_mean_ms": round(float(np.mean(ort_latencies)), 3),
+            "ort_p50_ms": round(float(np.percentile(ort_latencies, 50)), 3),
+            "ort_p95_ms": round(float(np.percentile(ort_latencies, 95)), 3),
+        }
 
     def predict_batch(self, records: list[dict[str, Any]]) -> list[GatekeeperPrediction]:
         t0 = time.perf_counter()

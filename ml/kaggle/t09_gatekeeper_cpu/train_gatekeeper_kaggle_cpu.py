@@ -77,30 +77,18 @@ def main() -> int:
     candidates = [
         TrainConfig(
             name="cfg_a_balanced",
-            epochs=14,
-            early_stopping_patience=4,
-            batch_size=64,
-            lr=6e-4,
-            dropout=0.15,
-            tab_drop_prob=0.25,
-            token_mask_prob=0.12,
-            class_weights=(1.0, 1.35, 1.15, 2.25),
-            lambda_risk=0.35,
-            aux_text_weight=0.30,
-            seed=42,
-        ),
-        TrainConfig(
-            name="cfg_b_reg_strong",
-            epochs=14,
+            epochs=10,
+            min_epochs_for_best=5,
             early_stopping_patience=4,
             batch_size=64,
             lr=5e-4,
-            dropout=0.20,
-            tab_drop_prob=0.30,
-            token_mask_prob=0.15,
-            class_weights=(1.0, 1.35, 1.15, 2.25),
+            dropout=0.16,
+            tab_drop_prob=0.26,
+            token_mask_prob=0.10,
+            class_weights=(1.0, 1.35, 1.15, 2.35),
             lambda_risk=0.35,
-            aux_text_weight=0.35,
+            aux_text_weight=0.30,
+            use_amp=False,
             seed=42,
         ),
     ]
@@ -131,6 +119,8 @@ def main() -> int:
         )
         if m["fpr_block_on_non_block"] >= 0.05:
             sel_score -= 1.0
+        if m["stealth_block_recall"] < 0.98:
+            sel_score -= 0.5
         summaries.append(
             {
                 "name": cfg.name,
