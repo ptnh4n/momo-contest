@@ -97,17 +97,17 @@ export function AuthPinModal({
 
   return (
     <Dialog open={open} onOpenChange={handleDialogOpenChange}>
-      <DialogContent>
+      <DialogContent className="border-zinc-200">
         <DialogHeader>
-          <div className="mx-auto mb-1 flex size-10 items-center justify-center rounded-full bg-pink-50 text-[#A50064]">
+          <div className="mx-auto mb-1 flex size-10 items-center justify-center rounded-md bg-[#FFF0F6] text-[#A50064]">
             <Lock className="size-5" />
           </div>
-          <DialogTitle>Xác thực giao dịch</DialogTitle>
+          <DialogTitle className="text-zinc-900">Xác thực giao dịch</DialogTitle>
           <DialogDescription>
             {draft ? (
               <span>
                 {draft.recipient_name} · <span className="font-mono">{draft.recipient_account}</span> ·{" "}
-                <strong className="text-zinc-900">{formatVnd(draft.amount)}</strong>
+                <strong className="text-[#A50064]">{formatVnd(draft.amount)}</strong>
               </span>
             ) : (
               "Nhập mã PIN 6 số hoặc xác thực sinh trắc học"
@@ -124,20 +124,20 @@ export function AuthPinModal({
               exit={{ opacity: 0, scale: 0.94 }}
               className="flex flex-col items-center justify-center gap-3 py-6"
             >
-              <div className="relative flex size-20 items-center justify-center rounded-full bg-pink-50">
+              <div className="relative flex size-20 items-center justify-center rounded-lg bg-[#FFF0F6]">
                 <motion.div
-                  className="absolute inset-0 rounded-full border-2 border-[#A50064]/50"
-                  animate={{ scale: [1, 1.28, 1], opacity: [0.85, 0.15, 0.85] }}
+                  className="absolute inset-0 rounded-lg border-2 border-[#A50064]/50"
+                  animate={{ scale: [1, 1.18, 1], opacity: [0.85, 0.2, 0.85] }}
                   transition={{ duration: 1, repeat: Infinity, ease: "easeInOut" }}
                 />
                 <motion.div
-                  className="absolute left-2 right-2 h-0.5 rounded-full bg-[#A50064]"
+                  className="absolute left-2 right-2 h-0.5 bg-[#A50064]"
                   animate={{ y: [-24, 24, -24] }}
                   transition={{ duration: 0.9, repeat: Infinity, ease: "easeInOut" }}
                 />
                 <Fingerprint className="size-10 text-[#A50064]" />
               </div>
-              <p className="text-xs font-medium text-zinc-600">
+              <p className="text-xs font-medium text-zinc-700">
                 Đang xác thực sinh trắc học...
               </p>
             </motion.div>
@@ -172,6 +172,7 @@ export function AuthPinModal({
                     checked={saveAlias}
                     onChange={(event) => setSaveAlias(event.target.checked)}
                     disabled={isSubmitting}
+                    className="accent-[#A50064]"
                   />
                   <span>Lưu người nhận với biệt danh “{suggestedAlias}” khi xác nhận PIN</span>
                 </label>
@@ -193,7 +194,7 @@ export function AuthPinModal({
               <Button
                 type="button"
                 variant="outline"
-                className="w-full border-pink-200 text-[#A50064] hover:bg-pink-50 hover:text-[#8A0054]"
+                className="w-full border-[#A50064] text-[#A50064] hover:bg-[#FFF0F6]"
                 disabled={isSubmitting}
                 onClick={handleBiometricScan}
               >

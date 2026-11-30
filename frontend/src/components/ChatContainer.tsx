@@ -42,10 +42,10 @@ const QUICK_COMMANDS = [
 ];
 
 /**
- * ChatContainer — Khung chat Mobile-first (~430px):
- * - Header chứa nút Reset Demo
+ * ChatContainer — Khung chat Responsive (Mobile full-screen, Tablet/Desktop tự dãn):
+ * - Header chứa số dư demo & nút Reset Demo
  * - Danh sách tin nhắn user + DraftTransactionCard (tuyệt đối không render text của LLM)
- * - Gợi ý lệnh nhanh + thanh nhập lệnh
+ * - Gợi ý lệnh nhanh (hỗ trợ lăn chuột ngang & vuốt) + thanh nhập lệnh
  */
 export function ChatContainer() {
   const [items, setItems] = React.useState<ChatItem[]>([]);
@@ -61,12 +61,27 @@ export function ChatContainer() {
   const [pinModalOpen, setPinModalOpen] = React.useState(false);
 
   const listEndRef = React.useRef<HTMLDivElement>(null);
+  const quickCommandsRef = React.useRef<HTMLDivElement>(null);
   const uploadRef = React.useRef<HTMLInputElement>(null);
   const operation = React.useRef(false);
   const pending = React.useRef<{
     message: string; file?: File; option?: ClarifyOption; clarifyId: string | null; intentId: string;
   } | null>(null);
   const isBusy = isSending || isResetting || cancellingTxId !== null || pinModalOpen || isLoadingBalance;
+
+  React.useEffect(() => {
+    const el = quickCommandsRef.current;
+    if (!el) return;
+    const handleWheel = (e: WheelEvent) => {
+      if (el.scrollWidth <= el.clientWidth) return;
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        el.scrollLeft += e.deltaY;
+      }
+    };
+    el.addEventListener("wheel", handleWheel, { passive: false });
+    return () => el.removeEventListener("wheel", handleWheel);
+  }, []);
 
   React.useEffect(() => {
     let mounted = true;
@@ -214,17 +229,19 @@ export function ChatContainer() {
   };
 
   return (
-    <div className="flex h-[100dvh] w-full max-w-[430px] flex-col overflow-hidden bg-zinc-50 sm:h-[820px] sm:max-h-[92dvh] sm:rounded-3xl sm:border sm:border-zinc-200 sm:shadow-xl">
-      {/* Header */}
-      <header className="flex items-center justify-between border-b border-zinc-200 bg-white px-4 py-3">
-        <div className="flex items-center gap-2">
-          <div className="flex size-8 items-center justify-center rounded-xl bg-[#A50064] text-white">
-            <ShieldCheck className="size-4" />
+    <div className="flex h-full w-full flex-col overflow-hidden bg-white md:max-w-3xl lg:max-w-5xl md:rounded-lg md:border md:border-zinc-200 md:shadow-sm">
+      {/* Header — Flat MoMo Primary */}
+      <header className="flex shrink-0 items-center justify-between bg-[#A50064] px-4 py-3 text-white sm:px-5 md:px-6">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex size-8 sm:size-9 shrink-0 items-center justify-center rounded-md bg-white/15 text-white">
+            <ShieldCheck className="size-4 sm:size-5" />
           </div>
-          <div>
-            <h1 className="text-sm font-bold tracking-tight text-zinc-900">SafePay Agent</h1>
-            <p className="text-xs text-zinc-600">
-              Số dư demo <strong>{balance == null ? "—" : formatVnd(balance)}</strong>
+          <div className="min-w-0">
+            <h1 className="text-sm sm:text-base font-bold tracking-tight text-white truncate">
+              SafePay Agent
+            </h1>
+            <p className="text-xs sm:text-sm text-pink-100 truncate">
+              Số dư demo <strong className="font-semibold text-white">{balance == null ? "—" : formatVnd(balance)}</strong>
             </p>
           </div>
         </div>
@@ -233,7 +250,7 @@ export function ChatContainer() {
           type="button"
           variant="outline"
           size="sm"
-          className="h-8 gap-1.5 rounded-full px-3 text-xs"
+          className="h-8 sm:h-9 shrink-0 gap-1.5 rounded-md border-white/40 bg-transparent px-3 text-xs sm:text-sm text-white hover:border-white hover:bg-white/15 hover:text-white"
           disabled={isBusy}
           onClick={handleResetDemo}
         >
@@ -243,7 +260,7 @@ export function ChatContainer() {
       </header>
 
       {/* Message List (chỉ hiển thị tin nhắn user + DraftTransactionCard từ DB) */}
-      <main className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
+      <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#FAFAFA] px-3 py-4 sm:px-5 md:px-6 space-y-3">
         {items.map((item) =>
           item.kind === "user" ? (
             <motion.div
@@ -253,13 +270,13 @@ export function ChatContainer() {
               transition={{ duration: 0.16 }}
               className="flex justify-end"
             >
-              <div className="max-w-[82%] rounded-2xl rounded-br-sm bg-[#A50064] px-3.5 py-2 text-sm text-white shadow-xs">
+              <div className="max-w-[85%] sm:max-w-[75%] md:max-w-[65%] rounded-lg rounded-br-xs bg-[#A50064] px-3.5 py-2 text-sm text-white break-words">
                 {item.text}
               </div>
             </motion.div>
           ) : item.kind === "notice" ? (
-            <div key={item.id} className="rounded-xl border border-zinc-200 bg-white p-3 text-sm">
-              <p>{item.text}</p>
+            <div key={item.id} className="max-w-[92%] sm:max-w-lg rounded-lg border border-zinc-200 bg-white p-3 text-sm">
+              <p className="font-medium text-zinc-800">{item.text}</p>
               {item.id === clarifyId && item.options?.map((option) => (
                 <Button
                   key={option.contact_id ?? option.amount}
@@ -289,7 +306,7 @@ export function ChatContainer() {
 
         {isSending && (
           <div className="flex justify-start">
-            <div className="rounded-2xl border border-zinc-200 bg-white px-3.5 py-2 text-xs text-zinc-500">
+            <div className="rounded-lg border border-zinc-200 bg-white px-3.5 py-2 text-xs font-medium text-zinc-600">
               Đang tạo bản nháp từ DB...
             </div>
           </div>
@@ -299,15 +316,19 @@ export function ChatContainer() {
       </main>
 
       {/* Quick Suggestions + Input Bar */}
-      <footer className="border-t border-zinc-200 bg-white px-3 pt-2.5 pb-3 space-y-2.5">
-        <div className="flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+      <footer className="shrink-0 border-t border-zinc-200 bg-white px-3 pt-2.5 pb-3 sm:px-5 md:px-6 space-y-2.5">
+        <div
+          ref={quickCommandsRef}
+          className="flex gap-1.5 overflow-x-auto pb-1.5 quick-scroll"
+          aria-label="Gợi ý lệnh nhanh"
+        >
           {QUICK_COMMANDS.map((cmd) => (
             <button
               key={cmd}
               type="button"
               disabled={isBusy}
               onClick={() => void handleSend(cmd)}
-              className="shrink-0 rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1 text-xs text-zinc-700 transition-colors hover:border-pink-200 hover:bg-pink-50 hover:text-[#A50064] disabled:opacity-50 cursor-pointer"
+              className="shrink-0 rounded-md border border-zinc-300 bg-zinc-50 px-3 py-1.5 text-xs font-medium text-zinc-700 transition-colors hover:border-[#A50064] hover:bg-[#FFF0F6] hover:text-[#A50064] disabled:opacity-50 cursor-pointer"
             >
               {cmd}
             </button>

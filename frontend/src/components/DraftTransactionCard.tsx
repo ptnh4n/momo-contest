@@ -65,13 +65,13 @@ export function DraftTransactionCard({
       initial={{ opacity: 0, y: 10, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 0.22, ease: "easeOut" }}
-      className="w-full"
+      className="w-full max-w-md"
     >
-      <Card className="overflow-hidden border-zinc-200/90 bg-white shadow-sm">
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 border-b border-zinc-100 bg-zinc-50/70 px-4 py-3">
+      <Card className="overflow-hidden border-zinc-200 bg-white shadow-xs">
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 border-b border-zinc-200 bg-zinc-50 px-4 py-2.5">
           <div className="flex items-center gap-1.5">
             <ShieldCheck className="size-4 text-[#A50064]" />
-            <CardTitle className="text-xs font-semibold uppercase tracking-wide text-zinc-700">
+            <CardTitle className="text-xs font-semibold uppercase tracking-wide text-zinc-800">
               Lệnh chuyển tiền (DB)
             </CardTitle>
           </div>
@@ -82,7 +82,7 @@ export function DraftTransactionCard({
         </CardHeader>
 
         <CardContent className="space-y-3 px-4 py-3.5">
-          <div className="flex items-baseline justify-between border-b border-dashed border-zinc-100 pb-2.5">
+          <div className="flex items-baseline justify-between border-b border-zinc-100 pb-2.5">
             <span className="text-xs text-zinc-500">Số tiền</span>
             <span className="text-lg font-bold tracking-tight text-[#A50064]">
               {formatVnd(draft.amount)}
@@ -108,7 +108,7 @@ export function DraftTransactionCard({
         </CardContent>
 
         {isPending && (
-          <CardFooter className="gap-2 border-t border-zinc-100 bg-zinc-50/40 px-4 py-3">
+          <CardFooter className="gap-2 border-t border-zinc-200 bg-zinc-50 px-4 py-2.5">
             {onCancelClick && (
               <Button
                 type="button"

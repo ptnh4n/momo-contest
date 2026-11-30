@@ -12,7 +12,9 @@ Cần Docker với Compose v2. Từ thư mục gốc:
 docker compose up --build
 ```
 
-Mở http://localhost:3000. API ở http://localhost:8000/docs. Cấu hình Compose mở cổng loopback và dùng một cơ sở dữ liệu ví giả lập.
+Mở http://localhost:3000. API ở http://localhost:8000/docs.
+Trạng thái http://127.0.0.1:8000/api/wallet/state?user_id=u_demo.
+Cấu hình Compose mở cổng loopback và dùng một cơ sở dữ liệu ví giả lập.
 
 ### Chạy trực tiếp
 

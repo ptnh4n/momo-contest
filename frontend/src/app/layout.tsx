@@ -40,7 +40,7 @@ export default function RootLayout({
       </head>
       <body
         suppressHydrationWarning
-        className="min-h-full bg-zinc-100 text-zinc-950 font-sans"
+        className="min-h-full bg-[#F4F4F5] text-zinc-950 font-sans"
       >
         {children}
         <Toaster position="top-center" richColors />
