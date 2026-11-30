@@ -5,8 +5,10 @@ services:
       target: backend
     environment:
       SAFEPAY_CORS_ORIGINS: ${SAFEPAY_CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
-      SAFEPAY_ORCHESTRATOR_MODE: ${SAFEPAY_ORCHESTRATOR_MODE:-deterministic}
+      SAFEPAY_ORCHESTRATOR_MODE: ${SAFEPAY_ORCHESTRATOR_MODE:-auto}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_API_KEYS: ${GEMINI_API_KEYS:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.6-flash}
     ports: ["127.0.0.1:8000:8000"]
     volumes: ["wallet:/data"]
     healthcheck:

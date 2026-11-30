@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 from app.db.connection import transaction
 from app.db.repo.aliases import upsert_alias
 from app.orchestrator.config import OrchestratorConfig
+from app.orchestrator.conversation_memory import ConversationMemoryStore, ConversationState
 from app.orchestrator.gatekeeper_hook import (
     GatekeeperHook,
     NoOpGatekeeperHook,
@@ -43,6 +44,7 @@ from app.orchestrator.tools import (
 )
 from app.wallet.currency_parser import parse_currency
 from app.wallet.guardrails import SourceType, check_scam_blacklist, enforce_no_ocr_alias
+from app.wallet.privacy_proxy import _mask_account_tail, _sanitize_alias_no_pii
 from app.wallet.schemas import (
     ChatRequest,
     ChatResponse,
@@ -74,20 +76,27 @@ _NON_MONEY_POST_RE = re.compile(
     r"(?i)\b\d{1,4}\s*(?:người|nguoi|bạn|ban|đứa|dua|phút|phut|giờ|gio|"
     r"ngày|ngay|tháng|thang|tuần|tuan|năm|nam|món|mon|ly|cốc|coc|phần|phan|suất|suat|%)\b"
 )
+_DISPLAY_TOKEN_RE = re.compile(r"<(ACCT|PHONE|CCCD)_\d+>")
 
 
 class AgentState(TypedDict, total=False):
     req: ChatRequest
     intent_id: str
+    conv_key: str
+    conv_meta: ConversationState | None
     session_id: str
     masked_message: str
     acct_token: str | None
     has_image: bool
     image_id: str | None
     prior_ctx: _PendingClarify | None
+    clarify_hint: str | None
+    selected_contact_id: str | None
     history: list[dict[str, Any]]
     pending_tool_calls: list[ToolCall]
     llm_final_text: str
+    memory_model_text: str | None
+    skip_memory_record: bool
     step_count: int
     tool_ctx: ToolExecutionContext
     short_circuit: bool
@@ -109,6 +118,35 @@ def _collect_user_forbidden_pii(conn: sqlite3.Connection, user_id: str) -> set[s
     return {str(r["account_number"]) for r in rows if r["account_number"]}
 
 
+def _lookup_zero_pii_contact_summary(
+    conn: sqlite3.Connection,
+    user_id: str,
+    contact_id: str,
+) -> tuple[str, str, str] | None:
+    """Trả về (alias_safe, bank_code, masked_acct) chuẩn Zero-PII cho contact_id."""
+    c_row = conn.execute(
+        "SELECT full_name, account_number, bank_code FROM contacts WHERE contact_id = ? AND owner_id = ?",
+        (contact_id, user_id),
+    ).fetchone()
+    if c_row is None:
+        return None
+    a_row = conn.execute(
+        """
+        SELECT alias_raw FROM contact_aliases
+        WHERE contact_id = ?
+        ORDER BY usage_count DESC, id ASC
+        LIMIT 1
+        """,
+        (contact_id,),
+    ).fetchone()
+    raw_alias = str(a_row["alias_raw"]) if a_row is not None else str(c_row["full_name"])
+    return (
+        _sanitize_alias_no_pii(raw_alias),
+        str(c_row["bank_code"]),
+        _mask_account_tail(str(c_row["account_number"])),
+    )
+
+
 class SafePayOrchestrator:
     """
     Facade điều phối LangGraph + Gemini + PrivacyGuard + RapidOCR + Hard Guardrails + Gatekeeper Hook.
@@ -121,6 +159,7 @@ class SafePayOrchestrator:
         privacy_guard: PrivacyGuard,
         clarify_store: ClarifyContextStore,
         pending_alias_store: PendingAliasStore | None = None,
+        conversation_memory: ConversationMemoryStore | None = None,
         ocr_service: OcrReceiptService | None = None,
         planner_client: BasePlannerClient | None = None,
         gatekeeper_hook: GatekeeperHook | None = None,
@@ -130,6 +169,7 @@ class SafePayOrchestrator:
         self.privacy_guard = privacy_guard
         self.clarify_store = clarify_store
         self.pending_alias_store = pending_alias_store or PendingAliasStore()
+        self.conversation_memory = conversation_memory or ConversationMemoryStore()
         self.ocr_service = ocr_service or OcrReceiptService(privacy_guard=privacy_guard)
         self.audit_log = audit_log or OutboundAuditLog()
         self.gatekeeper_hook: GatekeeperHook = gatekeeper_hook or NoOpGatekeeperHook()
@@ -148,6 +188,29 @@ class SafePayOrchestrator:
             self.planner_client = None
 
         self._graph = self._build_graph()
+
+    def clear_user_state(self, user_id: str) -> None:
+        """Xóa toàn bộ bộ nhớ hội thoại và trạng thái tạm trong RAM của user."""
+        self.conversation_memory.clear_user(user_id)
+        self.pending_alias_store.pop(user_id)
+        self.clarify_store.clear_user(user_id)
+
+    def _format_reply_tokens_for_display(self, session_id: str, text: str) -> str:
+        """Ẩn placeholder <ACCT_k>/<PHONE_k> thành dạng ****xxx hoặc mô tả tự nhiên khi hiển thị cho user."""
+        if not text or "<" not in text:
+            return text
+
+        def _repl(match: re.Match[str]) -> str:
+            tok = match.group(0)
+            kind = match.group(1)
+            raw = self.privacy_guard.resolve_token(session_id, tok)
+            if kind == "ACCT":
+                return _mask_account_tail(raw) if raw else "tài khoản vừa cung cấp"
+            if kind == "PHONE":
+                return _mask_account_tail(raw) if raw else "số điện thoại vừa cung cấp"
+            return "số CCCD vừa cung cấp"
+
+        return _DISPLAY_TOKEN_RE.sub(_repl, text)
 
     @property
     def is_llm_enabled(self) -> bool:
@@ -169,6 +232,10 @@ class SafePayOrchestrator:
             "history": [],
             "pending_tool_calls": [],
             "llm_final_text": "",
+            "memory_model_text": None,
+            "skip_memory_record": False,
+            "clarify_hint": None,
+            "selected_contact_id": None,
             "final_response": None,
         }
         # Truyền conn qua config["configurable"] để không đưa sqlite3.Connection vào state serialization
@@ -197,6 +264,7 @@ class SafePayOrchestrator:
             if existing is not None:
                 return {
                     "short_circuit": True,
+                    "skip_memory_record": True,
                     "final_response": _build_response_from_existing_draft(
                         conn, existing, req.user_id
                     ),
@@ -214,7 +282,29 @@ class SafePayOrchestrator:
             if req.clarify_choice and req.clarify_choice.ref_intent_id is not None:
                 prior_ctx = self.clarify_store.pop(str(req.clarify_choice.ref_intent_id))
 
-            session_id = prior_ctx.session_id if prior_ctx else f"{req.user_id}:{intent_str}"
+            conv_key = (
+                f"{req.user_id}:{req.conversation_id}"
+                if req.conversation_id
+                else f"{req.user_id}:default"
+            )
+            conv_meta = self.conversation_memory.get_meta(conv_key)
+
+            if prior_ctx:
+                session_id = prior_ctx.session_id
+            elif req.conversation_id:
+                session_id = f"{req.user_id}:conv:{req.conversation_id}"
+            elif (
+                not req.image_base64
+                and req.clarify_choice is None
+                and conv_meta is not None
+                and conv_meta.awaiting_amount
+                and conv_meta.pending_acct_token
+                and conv_meta.pending_session_id
+            ):
+                session_id = conv_meta.pending_session_id
+            else:
+                session_id = f"{req.user_id}:{intent_str}"
+
             mask_res = self.privacy_guard.mask_text(session_id, req.message)
             acct_token = next(
                 (tok for tok, kind in mask_res.tokens.items() if kind == "ACCT"),
@@ -229,6 +319,11 @@ class SafePayOrchestrator:
                 except ValueError as exc:
                     raise WalletError(422, "VALIDATION_ERROR", str(exc)) from exc
 
+            resolved_clarify_cid = (
+                req.clarify_choice.contact_id
+                if (req.clarify_choice and req.clarify_choice.contact_id)
+                else (conv_meta.resolved_contact_id if conv_meta else None)
+            )
             tool_ctx = ToolExecutionContext(
                 conn=conn,
                 user_id=req.user_id,
@@ -241,12 +336,12 @@ class SafePayOrchestrator:
                 clarify_store=self.clarify_store,
                 pending_alias_store=self.pending_alias_store,
                 ocr_service=self.ocr_service,
-                resolved_by_clarify_contact_id=(
-                    req.clarify_choice.contact_id if req.clarify_choice else None
-                ),
+                resolved_by_clarify_contact_id=resolved_clarify_cid,
             )
 
             return {
+                "conv_key": conv_key,
+                "conv_meta": conv_meta,
                 "session_id": session_id,
                 "masked_message": mask_res.masked_text,
                 "acct_token": acct_token,
@@ -260,6 +355,8 @@ class SafePayOrchestrator:
             conn: sqlite3.Connection = config["configurable"]["conn"]
             req = state["req"]
             intent_str = state["intent_id"]
+            conv_key = state["conv_key"]
+            conv_meta = state.get("conv_meta")
             session_id = state["session_id"]
             masked_text = state["masked_message"]
             acct_token = state["acct_token"]
@@ -267,6 +364,8 @@ class SafePayOrchestrator:
             image_id = state["image_id"]
             prior_ctx = state.get("prior_ctx")
             tool_ctx = state["tool_ctx"]
+            clarify_hint: str | None = None
+            selected_contact_id: str | None = None
 
             # (A) Option B: Lượt 2 xác nhận lưu alias cho STK mới
             if not has_image and req.clarify_choice is None:
@@ -353,14 +452,14 @@ class SafePayOrchestrator:
                     # Người dùng gửi lệnh khác -> bỏ pending cũ và xử lý lệnh mới bình thường
                     self.pending_alias_store.pop(req.user_id)
 
-            # (B) Xử lý phản hồi clarify_choice từ lượt CLARIFY trước (xác định 100%, không cần gọi LLM)
+            # (B) Xử lý phản hồi clarify_choice từ lượt CLARIFY trước (xác định 100% khi đủ thông tin)
             if prior_ctx is not None and req.clarify_choice is not None:
                 resolved_amount = (
                     req.clarify_choice.amount
                     if req.clarify_choice.amount is not None
                     else prior_ctx.amount
                 )
-                resolved_cid = req.clarify_choice.contact_id
+                resolved_cid = req.clarify_choice.contact_id or prior_ctx.resolved_contact_id
                 if resolved_amount is not None and (resolved_cid or prior_ctx.acct_token):
                     suggested_alias = enforce_no_ocr_alias(
                         prior_ctx.source_type,
@@ -440,34 +539,74 @@ class SafePayOrchestrator:
                             ),
                         }
 
-            # (C) Deterministic Currency Parser chặn số mơ hồ ("500") hoặc <= 0 trước khi gọi LLM
+                # Đã chọn người nhận từ CLARIFY nhưng chưa có số tiền -> chuyển sang AI hỏi số tiền tự nhiên
+                if resolved_cid is not None and resolved_amount is None:
+                    summary = _lookup_zero_pii_contact_summary(conn, req.user_id, resolved_cid)
+                    if summary is not None:
+                        alias_safe, c_bank, c_masked = summary
+                        clarify_hint = (
+                            f'[CLARIFY_SELECTED_CONTACT: contact_id="{resolved_cid}", '
+                            f'alias="{alias_safe}", bank_code="{c_bank}", masked_acct="{c_masked}"]'
+                        )
+                    else:
+                        clarify_hint = f'[CLARIFY_SELECTED_CONTACT: contact_id="{resolved_cid}"]'
+                    selected_contact_id = resolved_cid
+                    tool_ctx.resolved_by_clarify_contact_id = resolved_cid
+                elif resolved_amount is not None:
+                    clarify_hint = f"[CLARIFY_SELECTED_AMOUNT: amount={resolved_amount}]"
+
+            # (C) Deterministic Currency Parser chặn số mơ hồ ("500") trong ngữ cảnh chuyển tiền trước khi gọi LLM
+            # Không chặn câu trò chuyện thông thường có số 0/0đ hoặc câu thiếu số tiền -> pass sang AI trả lời tự nhiên.
             if not has_image and req.clarify_choice is None:
                 cur_scan = _strip_non_money_counts(masked_text)
                 cur_res = parse_currency(cur_scan)
-                if cur_res.status == "INVALID":
-                    raise WalletError(
-                        422, "VALIDATION_ERROR", cur_res.reason or "Số tiền không hợp lệ."
+                is_transfer_ctx = bool(_TRANSFER_INTENT_RE.search(masked_text))
+                is_awaiting_amount = bool(conv_meta and conv_meta.awaiting_amount)
+                if cur_res.status == "AMBIGUOUS" and (is_transfer_ctx or is_awaiting_amount):
+                    extracted_recipient = _extract_recipient_query(masked_text)
+                    eff_recipient = extracted_recipient or (
+                        conv_meta.pending_recipient_query if (is_awaiting_amount and conv_meta) else None
                     )
-                if cur_res.status == "AMBIGUOUS" and _TRANSFER_INTENT_RE.search(masked_text):
-                    bank_code = _extract_bank_code(masked_text, default="MB")
-                    recipient_query = _extract_recipient_query(masked_text)
+                    eff_acct = acct_token or (
+                        conv_meta.pending_acct_token
+                        if (is_awaiting_amount and conv_meta and not extracted_recipient)
+                        else None
+                    )
+                    eff_cid = (
+                        conv_meta.resolved_contact_id
+                        if (is_awaiting_amount and conv_meta and not extracted_recipient and acct_token is None)
+                        else None
+                    )
+                    default_bank = (
+                        conv_meta.pending_bank_code
+                        if (is_awaiting_amount and conv_meta and conv_meta.pending_bank_code)
+                        else "MB"
+                    )
+                    bank_code = _extract_bank_code(masked_text, default=default_bank)
+                    eff_source: SourceType = "CHAT_RAW_ACCT" if eff_acct is not None else "CHAT_CONTACT"
                     suggested_alias = enforce_no_ocr_alias(
-                        "CHAT_RAW_ACCT" if acct_token is not None else "CHAT_CONTACT",
-                        recipient_query if acct_token is not None else None,
+                        eff_source,
+                        eff_recipient
+                        if eff_acct is not None
+                        else (conv_meta.pending_suggested_alias if (is_awaiting_amount and conv_meta) else None),
                     )
+                    note_msg = masked_text
+                    if is_awaiting_amount and not is_transfer_ctx and eff_recipient:
+                        note_msg = f"Chuyển {masked_text} cho {eff_recipient}"
                     self.clarify_store.put(
                         intent_str,
                         _PendingClarify(
                             user_id=req.user_id,
-                            masked_message=masked_text,
-                            source_type="CHAT_RAW_ACCT" if acct_token is not None else "CHAT_CONTACT",
+                            masked_message=note_msg,
+                            source_type=eff_source,
                             amount=None,
-                            recipient_query=recipient_query,
-                            acct_token=acct_token,
+                            recipient_query=eff_recipient,
+                            acct_token=eff_acct,
                             bank_code=bank_code,
                             suggested_alias=suggested_alias,
                             session_id=session_id,
                             expires_at=0.0,
+                            resolved_contact_id=eff_cid,
                         ),
                     )
                     return {
@@ -491,19 +630,25 @@ class SafePayOrchestrator:
                         ),
                     }
 
-            # (D) Chuẩn bị prompt ban đầu (100% Zero-PII)
+            # (D) Chuẩn bị prompt ban đầu (100% Zero-PII) kèm lịch sử hội thoại nhiều lượt
+            prior_history = self.conversation_memory.get_history(conv_key)
+            hint_block = f"{clarify_hint}\n" if clarify_hint else ""
             if has_image and image_id:
                 user_prompt = (
                     f"{masked_text}\n"
+                    f"{hint_block}"
                     f'[IMAGE_ATTACHED: image_id="{image_id}", source_type="OCR_RECEIPT"]\n'
                     '[CONTEXT: intent_id="CURRENT_TURN"]'
                 )
             else:
-                user_prompt = f'{masked_text}\n[CONTEXT: intent_id="CURRENT_TURN"]'
+                user_prompt = f'{masked_text}\n{hint_block}[CONTEXT: intent_id="CURRENT_TURN"]'
 
             return {
-                "history": [{"role": "user", "text": user_prompt}],
+                "history": [*prior_history, {"role": "user", "text": user_prompt}],
                 "short_circuit": False,
+                "clarify_hint": clarify_hint,
+                "selected_contact_id": selected_contact_id,
+                "tool_ctx": tool_ctx,
             }
 
         def llm_planner(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
@@ -545,6 +690,7 @@ class SafePayOrchestrator:
                 )
                 return {
                     "pending_tool_calls": [],
+                    "skip_memory_record": True,
                     "final_response": ChatResponse(
                         reply_text="Trợ lý AI tạm thời quá tải hoặc mất kết nối. Vui lòng thử lại sau giây lát.",
                         decision="CLARIFY",
@@ -651,10 +797,14 @@ class SafePayOrchestrator:
                 return {"final_response": final_resp}
 
             # Trường hợp LLM gọi xong upsert_contact_alias (lưu trực tiếp) hoặc chỉ trả lời text
-            llm_text = (state.get("llm_final_text") or "").strip()
+            raw_llm_text = (state.get("llm_final_text") or "").strip()
+            display_llm_text = self._format_reply_tokens_for_display(
+                tool_ctx.session_id, raw_llm_text
+            )
             if tool_ctx.alias_saved_direct:
-                reply = llm_text or f"Đã lưu biệt danh '{tool_ctx.alias_saved_direct}' vào danh bạ."
+                reply = display_llm_text or f"Đã lưu biệt danh '{tool_ctx.alias_saved_direct}' vào danh bạ."
                 return {
+                    "memory_model_text": raw_llm_text or reply,
                     "final_response": ChatResponse(
                         reply_text=reply,
                         decision="PASS_AUTO",
@@ -663,15 +813,16 @@ class SafePayOrchestrator:
                         draft=None,
                         clarify_options=None,
                         new_balance=None,
-                    )
+                    ),
                 }
 
             if tool_ctx.no_ocr_alias_blocked:
                 reply = (
-                    llm_text
+                    display_llm_text
                     or "Hệ thống đã chặn thao tác lưu biệt danh từ ảnh hóa đơn OCR để chống Memory Poisoning."
                 )
                 return {
+                    "memory_model_text": raw_llm_text or reply,
                     "final_response": ChatResponse(
                         reply_text=reply,
                         decision="BLOCK_ANOMALY",
@@ -680,7 +831,7 @@ class SafePayOrchestrator:
                         draft=None,
                         clarify_options=None,
                         new_balance=None,
-                    )
+                    ),
                 }
 
             # Nếu LLM tự hỏi lại khi lookup_contact trả >= 2 người trùng tên -> gắn ClarifyOptions chuẩn OpenAPI
@@ -718,48 +869,140 @@ class SafePayOrchestrator:
                         ]
                     )
                 )
+                reply = (
+                    display_llm_text
+                    or "Tìm thấy nhiều người nhận trùng tên. Vui lòng chọn đúng người."
+                )
                 return {
+                    "memory_model_text": raw_llm_text or reply,
                     "final_response": ChatResponse(
-                        reply_text=llm_text
-                        or "Tìm thấy nhiều người nhận trùng tên. Vui lòng chọn đúng người.",
+                        reply_text=reply,
                         decision="CLARIFY",
                         risk_score=0.0,
                         xai_reasons=merged_xai,
                         draft=None,
                         clarify_options=ClarifyOptions(kind="CONTACT", options=options),
                         new_balance=None,
-                    )
+                    ),
                 }
 
             # Truy vấn thông tin thuần túy (lịch sử giao dịch) -> PASS_AUTO thay vì CLARIFY
-            if "get_recent_transactions" in tool_ctx.tool_trace and llm_text:
+            if "get_recent_transactions" in tool_ctx.tool_trace and display_llm_text:
                 return {
+                    "memory_model_text": raw_llm_text or display_llm_text,
                     "final_response": ChatResponse(
-                        reply_text=llm_text,
+                        reply_text=display_llm_text,
                         decision="PASS_AUTO",
                         risk_score=0.0,
                         xai_reasons=list(tool_ctx.xai_reasons),
                         draft=None,
                         clarify_options=None,
                         new_balance=None,
-                    )
+                    ),
                 }
 
+            reply = (
+                display_llm_text
+                or "Mình có thể hỗ trợ bạn chuyển tiền, chia hóa đơn ảnh hoặc kiểm tra lịch sử giao dịch. Bạn muốn thực hiện giao dịch nào ạ?"
+            )
             return {
+                "memory_model_text": raw_llm_text or reply,
                 "final_response": ChatResponse(
-                    reply_text=llm_text
-                    or "Vui lòng cung cấp thêm thông tin người nhận và số tiền bạn muốn chuyển.",
+                    reply_text=reply,
                     decision="CLARIFY",
                     risk_score=0.0,
                     xai_reasons=list(tool_ctx.xai_reasons),
                     draft=None,
                     clarify_options=None,
                     new_balance=None,
-                )
+                ),
             }
 
         def finalize(state: AgentState) -> dict[str, Any]:
-            return {"final_response": state.get("final_response")}
+            final_response = state.get("final_response")
+            conv_key = state.get("conv_key")
+            session_id = state.get("session_id")
+            if (
+                final_response is not None
+                and not state.get("skip_memory_record")
+                and conv_key
+                and session_id
+            ):
+                has_image = bool(state.get("has_image"))
+                masked_message = state.get("masked_message") or ""
+                clarify_hint = state.get("clarify_hint")
+                hint_part = f"\n{clarify_hint}" if clarify_hint else ""
+                user_mem_text = (
+                    f"[Đã gửi ảnh hóa đơn] {masked_message}{hint_part}"
+                    if has_image
+                    else f"{masked_message}{hint_part}"
+                )
+                raw_model_text = state.get("memory_model_text") or final_response.reply_text or ""
+                model_mem_text = self.privacy_guard.mask_text(session_id, raw_model_text).masked_text
+
+                if final_response.draft is not None:
+                    self.conversation_memory.append_turn(
+                        conv_key,
+                        user_text=user_mem_text,
+                        model_text=model_mem_text,
+                        clear_pending=True,
+                    )
+                else:
+                    tool_ctx = state.get("tool_ctx")
+                    acct_token = state.get("acct_token")
+                    selected_cid = state.get("selected_contact_id")
+                    cur_status = parse_currency(_strip_non_money_counts(masked_message)).status
+
+                    awaiting_amount = False
+                    pending_recipient_query: str | None = None
+                    pending_acct_token: str | None = None
+                    pending_bank_code: str | None = None
+                    pending_suggested_alias: str | None = None
+                    resolved_contact_id: str | None = None
+                    pending_session_id: str | None = None
+
+                    if (
+                        final_response.decision == "CLARIFY"
+                        and final_response.clarify_options is None
+                        and not has_image
+                    ):
+                        if selected_cid is not None:
+                            awaiting_amount = True
+                            resolved_contact_id = selected_cid
+                            pending_bank_code = _extract_bank_code(masked_message, default="MB")
+                        elif cur_status == "NOT_FOUND":
+                            if tool_ctx is not None and len(tool_ctx.last_lookup_matches) == 1:
+                                m = tool_ctx.last_lookup_matches[0]
+                                awaiting_amount = True
+                                resolved_contact_id = m["contact_id"]
+                                pending_recipient_query = (
+                                    tool_ctx.last_lookup_query or _extract_recipient_query(masked_message)
+                                )
+                                pending_bank_code = m["bank_code"]
+                            elif acct_token is not None and _TRANSFER_INTENT_RE.search(masked_message):
+                                awaiting_amount = True
+                                pending_acct_token = acct_token
+                                pending_bank_code = _extract_bank_code(masked_message, default="MB")
+                                pending_recipient_query = _extract_recipient_query(masked_message)
+                                pending_suggested_alias = enforce_no_ocr_alias(
+                                    "CHAT_RAW_ACCT", pending_recipient_query
+                                )
+                                pending_session_id = session_id
+
+                    self.conversation_memory.append_turn(
+                        conv_key,
+                        user_text=user_mem_text,
+                        model_text=model_mem_text,
+                        awaiting_amount=awaiting_amount,
+                        pending_recipient_query=pending_recipient_query,
+                        pending_acct_token=pending_acct_token,
+                        pending_bank_code=pending_bank_code,
+                        pending_suggested_alias=pending_suggested_alias,
+                        resolved_contact_id=resolved_contact_id,
+                        pending_session_id=pending_session_id,
+                    )
+
+            return {"final_response": final_response}
 
         def route_after_ingress(state: AgentState) -> Literal["finalize", "pre_guardrail"]:
             return "finalize" if state.get("short_circuit") else "pre_guardrail"

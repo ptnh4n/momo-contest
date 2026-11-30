@@ -660,3 +660,82 @@ class TestWalletEndpoints:
         reset_res = client.post("/api/demo/reset", json={"user_id": DEMO_USER_ID})
         assert reset_res.status_code == 200
         assert reset_res.json() == {"status": "RESET_OK", "balance": 10_000_000}
+
+
+class TestDeterministicNaturalConversation:
+    def test_greeting_returns_friendly_reply_not_422(self, client):
+        res = client.post(
+            "/api/chat",
+            json={
+                "user_id": DEMO_USER_ID,
+                "intent_id": str(uuid4()),
+                "conversation_id": "det-greet",
+                "message": "Xin chào",
+            },
+        )
+        assert res.status_code == 200
+        body = res.json()
+        assert body["decision"] == "CLARIFY"
+        assert body["draft"] is None
+        assert "SafePay Agent" in body["reply_text"]
+
+    def test_missing_amount_then_follow_up_creates_draft(self, client):
+        r1 = client.post(
+            "/api/chat",
+            json={
+                "user_id": DEMO_USER_ID,
+                "intent_id": str(uuid4()),
+                "conversation_id": "det-slot-amt",
+                "message": "Chuyển tiền cho thằng Nam",
+            },
+        )
+        assert r1.status_code == 200
+        b1 = r1.json()
+        assert b1["decision"] == "CLARIFY"
+        assert b1["draft"] is None
+        assert "bao nhiêu tiền" in b1["reply_text"].lower()
+
+        r2 = client.post(
+            "/api/chat",
+            json={
+                "user_id": DEMO_USER_ID,
+                "intent_id": str(uuid4()),
+                "conversation_id": "det-slot-amt",
+                "message": "500k",
+            },
+        )
+        assert r2.status_code == 200
+        b2 = r2.json()
+        assert b2["decision"] == "REQUIRE_HITL"
+        assert b2["draft"]["amount"] == 500_000
+        assert b2["draft"]["recipient_name"] == "Nguyễn Văn Nam"
+
+    def test_missing_recipient_then_follow_up_creates_draft(self, client):
+        r1 = client.post(
+            "/api/chat",
+            json={
+                "user_id": DEMO_USER_ID,
+                "intent_id": str(uuid4()),
+                "conversation_id": "det-slot-rec",
+                "message": "Chuyển 500k",
+            },
+        )
+        assert r1.status_code == 200
+        b1 = r1.json()
+        assert b1["decision"] == "CLARIFY"
+        assert b1["draft"] is None
+
+        r2 = client.post(
+            "/api/chat",
+            json={
+                "user_id": DEMO_USER_ID,
+                "intent_id": str(uuid4()),
+                "conversation_id": "det-slot-rec",
+                "message": "thằng Nam",
+            },
+        )
+        assert r2.status_code == 200
+        b2 = r2.json()
+        assert b2["decision"] == "REQUIRE_HITL"
+        assert b2["draft"]["amount"] == 500_000
+        assert b2["draft"]["recipient_name"] == "Nguyễn Văn Nam"

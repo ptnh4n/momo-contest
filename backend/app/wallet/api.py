@@ -220,7 +220,10 @@ def create_app(
     def post_reset_demo(req: ResetRequest) -> ResetResponse:
         conn = get_conn(resolved_db_path)
         try:
-            return reset_wallet_demo(conn, req.user_id)
+            res = reset_wallet_demo(conn, req.user_id)
+            active_orchestrator.clear_user_state(req.user_id)
+            clarify_store.clear_user(req.user_id)
+            return res
         finally:
             conn.close()
 

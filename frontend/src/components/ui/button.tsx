@@ -4,23 +4,25 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A50064]/35",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-semibold transition-all duration-150 disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D82D8B]/50 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.97]",
   {
     variants: {
       variant: {
         default:
-          "bg-[#A50064] text-white hover:bg-[#8D0055] active:bg-[#7A0049]",
-        destructive: "bg-red-600 text-white hover:bg-red-700",
+          "btn-momo-shine text-white",
+        destructive:
+          "border border-amber-300/40 bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-[inset_0_2px_5px_rgba(255,255,255,0.35),0_8px_20px_rgba(245,158,11,0.25)] hover:brightness-110 hover:shadow-[0_12px_26px_rgba(245,158,11,0.4)]",
         outline:
-          "border border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-50 hover:border-[#A50064] hover:text-[#A50064]",
-        secondary: "bg-zinc-100 text-zinc-900 hover:bg-zinc-200",
-        ghost: "hover:bg-zinc-100 text-zinc-700 hover:text-zinc-900",
+          "border border-white/10 bg-white/[0.04] text-slate-200 hover:border-[#D82D8B]/50 hover:bg-[#D82D8B]/15 hover:text-white hover:shadow-[0_6px_18px_rgba(216,45,139,0.2)]",
+        secondary:
+          "border border-white/10 bg-white/[0.06] text-slate-100 hover:bg-white/[0.12]",
+        ghost: "hover:bg-[#D82D8B]/14 text-slate-300 hover:text-white",
       },
       size: {
         default: "h-10 px-4 py-2",
-        sm: "h-8 rounded-md px-3 text-xs",
-        lg: "h-11 rounded-md px-6 text-sm",
-        icon: "size-9 rounded-md",
+        sm: "h-8 rounded-full px-3.5 text-xs",
+        lg: "h-11 rounded-full px-6 text-sm",
+        icon: "size-9 rounded-full",
       },
     },
     defaultVariants: {

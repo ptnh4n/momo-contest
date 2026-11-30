@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Fingerprint, Lock, ScanFace } from "lucide-react";
+import { Fingerprint, Lock, ScanFace, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -18,30 +18,37 @@ import {
   type ConfirmApiResponse,
   type DraftObject,
 } from "@/services/demoService";
-import { formatVnd } from "@/components/DraftTransactionCard";
+import { formatVnd } from "@/components/PaymentConfirmCard";
 
 export interface AuthPinModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   draft: DraftObject | null;
   onConfirmSuccess: (res: ConfirmApiResponse) => void;
+  onConfirmExecute?: (
+    txId: string,
+    pinCode: string,
+    saveAlias: boolean
+  ) => Promise<ConfirmApiResponse>;
 }
 
 const BIOMETRIC_DEMO_PIN = "123456";
 
 /**
- * AuthPinModal — Xác thực giao dịch bằng mã PIN 6 số hoặc mô phỏng Quét vân tay / FaceID
- * (chạy animation 1 giây rồi gọi API chốt giao dịch).
+ * AuthPinModal — Xác thực giao dịch bằng mã PIN 6 số hoặc mô phỏng Quét vân tay / FaceID.
+ * Bảo toàn quy tắc NO_OCR_ALIAS & không tự ý lưu biệt danh khi quét sinh trắc học.
  */
 export function AuthPinModal({
   open,
   onOpenChange,
   draft,
   onConfirmSuccess,
+  onConfirmExecute,
 }: AuthPinModalProps) {
   const [pin, setPin] = React.useState("");
   const [saveAlias, setSaveAlias] = React.useState(false);
-  const suggestedAlias = draft?.source_type === "OCR_RECEIPT" ? null : draft?.suggested_alias;
+  const suggestedAlias =
+    draft?.source_type === "OCR_RECEIPT" ? null : draft?.suggested_alias;
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [isScanning, setIsScanning] = React.useState(false);
 
@@ -60,17 +67,21 @@ export function AuthPinModal({
     if (!draft || isSubmitting) return;
     setIsSubmitting(true);
     try {
-      const res = await confirmDraftTransaction(draft.tx_id, pinCode, persistAlias);
+      const executor = onConfirmExecute ?? confirmDraftTransaction;
+      const res = await executor(draft.tx_id, pinCode, persistAlias);
       toast.success(
         `Chuyển ${formatVnd(draft.amount)} thành công. Số dư mới: ${formatVnd(res.new_balance)}`
       );
-      if (res.alias_saved) toast.success(`Đã lưu biệt danh “${res.alias_saved}”.`);
+      if (res.alias_saved) {
+        toast.success(`Đã lưu biệt danh “${res.alias_saved}”.`);
+      }
       onConfirmSuccess(res);
       setPin("");
       setSaveAlias(false);
       onOpenChange(false);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Xác thực giao dịch thất bại";
+      const msg =
+        err instanceof Error ? err.message : "Xác thực giao dịch thất bại";
       toast.error(msg);
     } finally {
       setIsSubmitting(false);
@@ -90,24 +101,29 @@ export function AuthPinModal({
   const handleBiometricScan = async () => {
     if (!draft || isSubmitting || isScanning) return;
     setIsScanning(true);
-    // Chạy animation mô phỏng quét vân tay / FaceID đúng 1 giây rồi gọi API chốt giao dịch
     await new Promise((resolve) => setTimeout(resolve, 1000));
-    await executeConfirm(BIOMETRIC_DEMO_PIN);
+    await executeConfirm(BIOMETRIC_DEMO_PIN, false);
   };
 
   return (
     <Dialog open={open} onOpenChange={handleDialogOpenChange}>
-      <DialogContent className="border-zinc-200">
+      <DialogContent className="border-pink-400/25">
         <DialogHeader>
-          <div className="mx-auto mb-1 flex size-10 items-center justify-center rounded-md bg-[#FFF0F6] text-[#A50064]">
+          <div className="bubble-pill-primary mx-auto mb-1.5 flex size-12 items-center justify-center text-white">
             <Lock className="size-5" />
           </div>
-          <DialogTitle className="text-zinc-900">Xác thực giao dịch</DialogTitle>
+          <DialogTitle>Xác thực Lá chắn Giao dịch</DialogTitle>
           <DialogDescription>
             {draft ? (
-              <span>
-                {draft.recipient_name} · <span className="font-mono">{draft.recipient_account}</span> ·{" "}
-                <strong className="text-[#A50064]">{formatVnd(draft.amount)}</strong>
+              <span className="mt-1 inline-block leading-relaxed text-slate-300">
+                {draft.recipient_name} ·{" "}
+                <span className="font-mono text-pink-200">
+                  {draft.recipient_account}
+                </span>{" "}
+                ·{" "}
+                <strong className="font-mono text-emerald-300">
+                  {formatVnd(draft.amount)}
+                </strong>
               </span>
             ) : (
               "Nhập mã PIN 6 số hoặc xác thực sinh trắc học"
@@ -122,23 +138,31 @@ export function AuthPinModal({
               initial={{ opacity: 0, scale: 0.94 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.94 }}
-              className="flex flex-col items-center justify-center gap-3 py-6"
+              className="flex flex-col items-center justify-center gap-3.5 py-6"
             >
-              <div className="relative flex size-20 items-center justify-center rounded-lg bg-[#FFF0F6]">
+              <div className="relative flex size-24 items-center justify-center rounded-[26px] border border-pink-400/45 bg-[#D82D8B]/15 shadow-[0_0_32px_rgba(216,45,139,0.32)]">
                 <motion.div
-                  className="absolute inset-0 rounded-lg border-2 border-[#A50064]/50"
-                  animate={{ scale: [1, 1.18, 1], opacity: [0.85, 0.2, 0.85] }}
-                  transition={{ duration: 1, repeat: Infinity, ease: "easeInOut" }}
+                  className="absolute inset-0 rounded-[26px] border-2 border-emerald-400/60"
+                  animate={{ scale: [1, 1.16, 1], opacity: [0.85, 0.2, 0.85] }}
+                  transition={{
+                    duration: 1,
+                    repeat: Infinity,
+                    ease: "easeInOut",
+                  }}
                 />
                 <motion.div
-                  className="absolute left-2 right-2 h-0.5 bg-[#A50064]"
-                  animate={{ y: [-24, 24, -24] }}
-                  transition={{ duration: 0.9, repeat: Infinity, ease: "easeInOut" }}
+                  className="absolute left-3 right-3 h-0.5 bg-gradient-to-r from-transparent via-pink-300 to-transparent shadow-[0_0_12px_#d82d8b]"
+                  animate={{ y: [-26, 26, -26] }}
+                  transition={{
+                    duration: 0.9,
+                    repeat: Infinity,
+                    ease: "easeInOut",
+                  }}
                 />
-                <Fingerprint className="size-10 text-[#A50064]" />
+                <Fingerprint className="size-11 text-pink-300" />
               </div>
-              <p className="text-xs font-medium text-zinc-700">
-                Đang xác thực sinh trắc học...
+              <p className="text-xs font-semibold text-pink-200">
+                Đang xác thực sinh trắc học &amp; khóa lá chắn...
               </p>
             </motion.div>
           ) : (
@@ -148,7 +172,7 @@ export function AuthPinModal({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onSubmit={handlePinSubmit}
-              className="space-y-3"
+              className="space-y-3.5"
             >
               <div className="space-y-1.5">
                 <Input
@@ -159,42 +183,51 @@ export function AuthPinModal({
                   autoFocus
                   placeholder="Nhập mã PIN 6 số (demo: 123456)"
                   value={pin}
-                  onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  onChange={(e) =>
+                    setPin(e.target.value.replace(/\D/g, "").slice(0, 6))
+                  }
                   disabled={isSubmitting}
-                  className="text-center font-mono text-base tracking-[0.45em]"
+                  className="h-12 text-center font-mono text-lg tracking-[0.45em] placeholder:font-sans placeholder:text-xs placeholder:tracking-normal"
                 />
               </div>
 
               {suggestedAlias && (
-                <label className="flex items-center gap-2 text-sm text-zinc-700">
+                <label className="flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-slate-200 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={saveAlias}
                     onChange={(event) => setSaveAlias(event.target.checked)}
                     disabled={isSubmitting}
-                    className="accent-[#A50064]"
+                    className="size-4 accent-[#D82D8B]"
                   />
-                  <span>Lưu người nhận với biệt danh “{suggestedAlias}” khi xác nhận PIN</span>
+                  <span>
+                    Lưu người nhận với biệt danh “{suggestedAlias}” khi xác nhận
+                    PIN
+                  </span>
                 </label>
               )}
+
               <Button
                 type="submit"
                 className="w-full"
                 disabled={isSubmitting || pin.length !== 6}
               >
+                <ShieldCheck className="size-4" />
                 {isSubmitting ? "Đang xử lý..." : "Xác nhận PIN"}
               </Button>
 
-              <div className="relative flex items-center py-1">
-                <div className="flex-1 border-t border-zinc-200" />
-                <span className="px-2.5 text-[11px] uppercase text-zinc-400">hoặc</span>
-                <div className="flex-1 border-t border-zinc-200" />
+              <div className="relative flex items-center py-0.5">
+                <div className="flex-1 border-t border-white/10" />
+                <span className="px-3 text-[11px] uppercase tracking-wider text-slate-500">
+                  hoặc
+                </span>
+                <div className="flex-1 border-t border-white/10" />
               </div>
 
               <Button
                 type="button"
                 variant="outline"
-                className="w-full border-[#A50064] text-[#A50064] hover:bg-[#FFF0F6]"
+                className="w-full border-pink-400/35 bg-[#D82D8B]/12 text-pink-200 hover:bg-[#D82D8B]/22 hover:text-white"
                 disabled={isSubmitting}
                 onClick={handleBiometricScan}
               >

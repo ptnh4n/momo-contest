@@ -1,12 +1,5 @@
-import { ChatContainer } from "@/components/ChatContainer";
+import { SafePayApp } from "@/components/SafePayApp";
 
 export default function HomePage() {
-  return (
-    <div
-      suppressHydrationWarning
-      className="flex h-[100dvh] w-full items-center justify-center md:p-4 lg:p-6"
-    >
-      <ChatContainer />
-    </div>
-  );
+  return <SafePayApp />;
 }

@@ -93,7 +93,8 @@
           "intent_id": { "type": "string", "format": "uuid", "description": "UUIDv4 do client sinh. Gửi lại cùng giá trị sẽ nhận lại kết quả cũ." },
           "message": { "type": "string" },
           "image_base64": { "type": ["string", "null"] },
-          "clarify_choice": { "$ref": "#/components/schemas/ClarifyChoice" }
+          "clarify_choice": { "$ref": "#/components/schemas/ClarifyChoice" },
+          "conversation_id": { "type": ["string", "null"], "description": "ID phiên hội thoại để duy trì ngữ cảnh nhiều lượt (Zero-PII)." }
         }
       },
       "ClarifyChoice": {

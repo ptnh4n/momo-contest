@@ -34,6 +34,7 @@ class ChatRequest(BaseModel):
     message: str
     image_base64: str | None = None
     clarify_choice: ClarifyChoice | None = None
+    conversation_id: str | None = None
 
 
 class DraftView(BaseModel):
