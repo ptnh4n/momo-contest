@@ -22,6 +22,8 @@
     "postprocessing": "^6.39.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.1",
     "three": "^0.187.0"

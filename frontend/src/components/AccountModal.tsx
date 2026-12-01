@@ -7,6 +7,7 @@ import {
   KeyRound,
   RotateCcw,
   ShieldCheck,
+  Sparkles,
   UserCheck,
   Wifi,
   WifiOff,
@@ -30,6 +31,8 @@ export interface AccountModalProps {
   autoApproveLimit: number;
   isDemoOfflineMode: boolean;
   onToggleDemoOfflineMode: (enabled: boolean) => void;
+  reducedEffects?: boolean;
+  onToggleReducedEffects?: (enabled: boolean) => void;
   backendReachable: boolean | null;
   onResetDemo: () => Promise<void>;
   isResetting: boolean;
@@ -43,6 +46,8 @@ export function AccountModal({
   autoApproveLimit,
   isDemoOfflineMode,
   onToggleDemoOfflineMode,
+  reducedEffects = true,
+  onToggleReducedEffects,
   backendReachable,
   onResetDemo,
   isResetting,
@@ -163,6 +168,44 @@ export function AccountModal({
               />
             </button>
           </div>
+
+          {onToggleReducedEffects && (
+            <div className="flex items-center justify-between gap-3 border-t border-white/[0.08] pt-3.5">
+              <div className="flex items-center gap-2.5">
+                <Sparkles className="size-4 text-pink-300" />
+                <div>
+                  <p className="font-semibold text-white">
+                    Chế độ Mượt (Tắt hiệu ứng 3D)
+                  </p>
+                  <p className="text-[10px] text-slate-400">
+                    {reducedEffects
+                      ? "Đang tắt 3D WebGL & hiệu ứng nặng để gõ mượt hơn"
+                      : "Đang bật lõi 3D WebGL & thẻ nghiêng tương tác"}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={reducedEffects}
+                onClick={() => onToggleReducedEffects(!reducedEffects)}
+                className={cn(
+                  "relative h-6 w-11 shrink-0 rounded-full border transition-colors cursor-pointer",
+                  reducedEffects
+                    ? "border-pink-300/50 bg-[#D82D8B]"
+                    : "border-white/20 bg-white/10 hover:bg-white/15"
+                )}
+              >
+                <span
+                  className={cn(
+                    "block size-4 rounded-full bg-white shadow transition-transform",
+                    reducedEffects ? "translate-x-6" : "translate-x-1"
+                  )}
+                />
+              </button>
+            </div>
+          )}
 
           <div className="flex items-center gap-2 pt-1">
             <Button

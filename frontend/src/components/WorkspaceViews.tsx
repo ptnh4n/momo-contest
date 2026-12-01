@@ -464,7 +464,7 @@ const AURA_PREVIEW_OPTIONS: {
   label: string;
   desc: string;
 }[] = [
-  { id: "idle", label: "Sẵn sàng", desc: "Hồng MoMo" },
+  { id: "idle", label: "Sẵn sàng", desc: "Hồng ngọc trai" },
   { id: "scanning", label: "Đang quét", desc: "Tím quang phổ" },
   { id: "verified", label: "Đã xác minh", desc: "Xanh ngọc khóa" },
   { id: "alert", label: "Cảnh báo", desc: "Hổ phách chặn" },
@@ -472,11 +472,13 @@ const AURA_PREVIEW_OPTIONS: {
 
 export function SecurityShieldView({
   auraState,
+  reducedEffects = true,
   onPreviewAura,
   onRunSecurityTest,
   onOpenMobileSidebar,
 }: {
   auraState: ShieldAuraState;
+  reducedEffects?: boolean;
   onPreviewAura: (state: ShieldAuraState) => void;
   onRunSecurityTest: (prompt: string) => void;
   onOpenMobileSidebar: () => void;
@@ -498,6 +500,7 @@ export function SecurityShieldView({
                 variant="hero"
                 state={auraState}
                 boost={auraState === "verified"}
+                reducedEffects={reducedEffects}
               />
             </div>
 

@@ -20,7 +20,9 @@ import re
 import sqlite3
 import time
 from typing import Callable
+import unicodedata
 
+from app.core.text_norm import HONORIFICS, normalize_text
 from app.db.repo.contacts import lookup_contact_zero_pii
 
 DEFAULT_TTL_SECONDS = 300.0  # 5 phút theo CONTEXT.md mục 3.1
@@ -34,6 +36,9 @@ _LABELED_CCCD_RE = re.compile(
 )
 _LABELED_PHONE_RE = re.compile(
     r"(?i)(\b(?:sđt|sdt|điện\s*thoại|dien\s*thoai|số\s*điện\s*thoại|phone)\s*[:#-]?\s*)(0[35789]\d{8})\b"
+)
+_BANK_SUFFIX_ACCT_RE = re.compile(
+    r"(?i)(?<!\d)(\d{8,16})(\s+(?:ngân\s*hàng|ngan\s*hang|bank|vcb|tcb|acb|bidv|vtb|tpb|vpb|stb|vib|mb(?:\s*bank)?|vietcombank|techcombank|mbbank|momo)\b)"
 )
 _BARE_PHONE_RE = re.compile(r"(?<!\d)(0[35789]\d{8})(?!\d)")
 _BARE_ACCT_RE = re.compile(r"(?<!\d)(\d{8,16})(?!\d)")
@@ -128,11 +133,18 @@ class PrivacyProxy:
 
             return _repl
 
+        def _sub_bank_suffix(match: re.Match[str]) -> str:
+            raw, suffix = match.group(1), match.group(2)
+            tok = self._register(sess, "ACCT", raw)
+            tokens_found[tok] = "ACCT"
+            return f"{tok}{suffix}"
+
         out = text
-        # 1. Ngữ cảnh tường minh trước (VD: "STK 0987654321" phải là ACCT, không phải PHONE)
+        # 1. Ngữ cảnh tường minh trước (VD: "STK 0987654321" hoặc "0981530964 MB Bank" phải là ACCT, không phải PHONE)
         out = _LABELED_ACCT_RE.sub(_sub_labeled("ACCT"), out)
         out = _LABELED_CCCD_RE.sub(_sub_labeled("CCCD"), out)
         out = _LABELED_PHONE_RE.sub(_sub_labeled("PHONE"), out)
+        out = _BANK_SUFFIX_ACCT_RE.sub(_sub_bank_suffix, out)
         # 2. Số trần không nhãn: SĐT VN (10 số) trước, rồi STK (8-16 số)
         out = _BARE_PHONE_RE.sub(_sub_bare("PHONE"), out)
         out = _BARE_ACCT_RE.sub(_sub_bare("ACCT"), out)
@@ -185,6 +197,97 @@ def _sanitize_alias_no_pii(alias: str) -> str:
     return _RAW_PII_LEAK_RE.sub("****", alias)
 
 
+def _has_vietnamese_diacritics(text: str) -> bool:
+    nfc = unicodedata.normalize("NFC", text.strip().lower())
+    return normalize_text(nfc) != nfc
+
+
+def _strip_honorific_words(text: str) -> list[str]:
+    nfc = re.sub(r"\s+", " ", unicodedata.normalize("NFC", text.strip().lower()))
+    words = [w for w in nfc.split(" ") if w]
+    if len(words) > 1:
+        first_norm = normalize_text(words[0]) + " "
+        if first_norm in HONORIFICS:
+            return words[1:]
+    return words
+
+
+def _is_diacritic_compatible(query: str, alias_raw: str) -> bool:
+    """
+    Phân biệt gõ không dấu ('nam' -> khớp 'Nam') với gõ sai dấu ('Năm' vs 'Nam', 'mình' vs 'Minh').
+    - Nếu query không có dấu tiếng Việt -> cho phép khớp.
+    - Nếu từ trong query có dấu -> bắt buộc khớp chính xác từng dấu của từ tương ứng trong alias_raw.
+    """
+    if not _has_vietnamese_diacritics(query):
+        return True
+
+    q_words = _strip_honorific_words(query)
+    a_words = _strip_honorific_words(alias_raw)
+    if not q_words or not a_words:
+        return True
+
+    q_norms = [normalize_text(w) for w in q_words]
+    a_norms = [normalize_text(w) for w in a_words]
+
+    # Khớp theo phần đuôi (VD: 'Minh' vs 'Lê Quang Minh') hoặc phần đầu
+    aligned_pairs: list[tuple[str, str]] | None = None
+    if len(a_words) >= len(q_words):
+        if a_norms[-len(q_words) :] == q_norms:
+            aligned_pairs = list(zip(q_words, a_words[-len(q_words) :]))
+        elif a_norms[: len(q_words)] == q_norms:
+            aligned_pairs = list(zip(q_words, a_words[: len(q_words)]))
+
+    if aligned_pairs is not None:
+        return all(
+            (qw == aw) if _has_vietnamese_diacritics(qw) else True
+            for qw, aw in aligned_pairs
+        )
+
+    # Fallback: đối chiếu từng từ có dấu trong query với các từ cùng dạng không dấu trong alias
+    for qw, qn in zip(q_words, q_norms):
+        if not _has_vietnamese_diacritics(qw):
+            continue
+        same_norm_aliases = [aw for aw, an in zip(a_words, a_norms) if an == qn]
+        if same_norm_aliases and qw not in same_norm_aliases:
+            return False
+    return True
+
+
+def lookup_contact_with_fuzzy(conn: sqlite3.Connection, owner_id: str, query: str) -> dict:
+    """
+    Tra cứu danh bạ Zero-PII tách biệt giữa:
+    - `matches`: khớp chính xác (hoặc query không dấu).
+    - `fuzzy_matches`: chỉ khớp khi bỏ dấu (do người dùng gõ sai dấu tiếng Việt, VD: 'Năm' vs 'Nam').
+    """
+    raw_result = lookup_contact_zero_pii(conn, owner_id, query)
+    exact_matches: list[dict[str, str]] = []
+    fuzzy_matches: list[dict[str, str]] = []
+
+    for item in raw_result.get("matches", []):
+        locked_item = {
+            "contact_id": str(item["contact_id"]),
+            "alias": _sanitize_alias_no_pii(str(item["alias"])),
+            "bank_code": str(item["bank_code"]),
+            "masked_acct": _mask_account_tail(str(item["masked_acct"])),
+            "trust_level": str(item["trust_level"]),
+        }
+        assert set(locked_item.keys()) == ALLOWED_ZERO_PII_KEYS
+        assert _MASKED_ACCT_RE.match(locked_item["masked_acct"])
+
+        alias_rows = conn.execute(
+            "SELECT alias_raw FROM contact_aliases WHERE contact_id = ?",
+            (locked_item["contact_id"],),
+        ).fetchall()
+        candidate_aliases = [str(r["alias_raw"]) for r in alias_rows] or [str(item["alias"])]
+
+        if any(_is_diacritic_compatible(query, a_raw) for a_raw in candidate_aliases):
+            exact_matches.append(locked_item)
+        else:
+            fuzzy_matches.append(locked_item)
+
+    return {"matches": exact_matches, "fuzzy_matches": fuzzy_matches}
+
+
 def lookup_contact(conn: sqlite3.Connection, owner_id: str, query: str) -> dict:
     """
     Tra cứu danh bạ nội bộ. Tool sẽ lọc các trường trước khi trả cho LLM.
@@ -195,20 +298,4 @@ def lookup_contact(conn: sqlite3.Connection, owner_id: str, query: str) -> dict:
     - Chặn/ẩn mọi chuỗi số PII (8-16 số, SĐT VN) nếu có trong alias.
     - Tuyệt đối KHÔNG trả account_number đầy đủ, full_name, SĐT, số dư.
     """
-    raw_result = lookup_contact_zero_pii(conn, owner_id, query)
-    locked_matches: list[dict[str, str]] = []
-
-    for item in raw_result.get("matches", []):
-        locked_item = {
-            "contact_id": str(item["contact_id"]),
-            "alias": _sanitize_alias_no_pii(str(item["alias"])),
-            "bank_code": str(item["bank_code"]),
-            "masked_acct": _mask_account_tail(str(item["masked_acct"])),
-            "trust_level": str(item["trust_level"]),
-        }
-        # Double-check khóa cứng: chỉ đúng các key được phép và 0% PII thô
-        assert set(locked_item.keys()) == ALLOWED_ZERO_PII_KEYS
-        assert _MASKED_ACCT_RE.match(locked_item["masked_acct"])
-        locked_matches.append(locked_item)
-
-    return {"matches": locked_matches}
+    return {"matches": lookup_contact_with_fuzzy(conn, owner_id, query)["matches"]}

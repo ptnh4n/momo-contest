@@ -4,7 +4,14 @@ Privacy Proxy (Zero-PII), Local RapidOCR và Gatekeeper hook readiness (T12).
 """
 
 from app.orchestrator.config import OrchestratorConfig, load_backend_env
-from app.orchestrator.gatekeeper_hook import GatekeeperHook, GatekeeperResult, NoOpGatekeeperHook
+from app.orchestrator.gatekeeper_hook import (
+    GatekeeperHook,
+    GatekeeperResult,
+    NoOpGatekeeperHook,
+    OnnxGatekeeperHook,
+    build_default_gatekeeper_hook,
+    merge_guardrail_eval_and_gatekeeper,
+)
 from app.orchestrator.graph import SafePayOrchestrator
 from app.orchestrator.llm_client import (
     BasePlannerClient,
@@ -27,6 +34,7 @@ __all__ = [
     "ImageStagingStore",
     "NoOpGatekeeperHook",
     "OcrReceiptService",
+    "OnnxGatekeeperHook",
     "OrchestratorConfig",
     "OutboundAuditLog",
     "PendingAliasItem",
@@ -39,5 +47,7 @@ __all__ = [
     "ToolCall",
     "ToolExecutionContext",
     "ToolRegistry",
+    "build_default_gatekeeper_hook",
     "load_backend_env",
+    "merge_guardrail_eval_and_gatekeeper",
 ]

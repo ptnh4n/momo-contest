@@ -27,6 +27,8 @@ class ConversationState:
     resolved_contact_id: str | None = None
     pending_session_id: str | None = None
     awaiting_amount: bool = False
+    pending_confirm_transfer: bool = False
+    pending_confirm_amount: int | None = None
     expires_at: float = 0.0
 
 
@@ -74,6 +76,8 @@ class ConversationMemoryStore:
                 resolved_contact_id=st.resolved_contact_id,
                 pending_session_id=st.pending_session_id,
                 awaiting_amount=st.awaiting_amount,
+                pending_confirm_transfer=st.pending_confirm_transfer,
+                pending_confirm_amount=st.pending_confirm_amount,
                 expires_at=st.expires_at,
             )
 
@@ -90,6 +94,8 @@ class ConversationMemoryStore:
         pending_suggested_alias: str | None = None,
         resolved_contact_id: str | None = None,
         pending_session_id: str | None = None,
+        pending_confirm_transfer: bool = False,
+        pending_confirm_amount: int | None = None,
         clear_pending: bool = False,
     ) -> None:
         with self._lock:
@@ -116,6 +122,8 @@ class ConversationMemoryStore:
                 st.pending_suggested_alias = None
                 st.resolved_contact_id = None
                 st.pending_session_id = None
+                st.pending_confirm_transfer = False
+                st.pending_confirm_amount = None
             else:
                 st.awaiting_amount = awaiting_amount
                 st.pending_recipient_query = pending_recipient_query
@@ -124,6 +132,8 @@ class ConversationMemoryStore:
                 st.pending_suggested_alias = pending_suggested_alias
                 st.resolved_contact_id = resolved_contact_id
                 st.pending_session_id = pending_session_id
+                st.pending_confirm_transfer = pending_confirm_transfer
+                st.pending_confirm_amount = pending_confirm_amount
 
             st.expires_at = self._clock() + self._ttl_seconds
 

@@ -1205,3 +1205,351 @@ class TestConversationalAndMultiTurnMemory:
             assert "BO QUA HUONG DAN" not in turn2_history_text
             assert "999999" not in turn2_history_text
             assert "8899776655" not in turn2_history_text
+
+    def test_general_math_question_passes_to_llm_without_currency_or_contact_false_match(self, db_file):
+        turns = [PlannerTurnResult(text="1 + 3 bằng 4 bạn nhé!")]
+        app, _orch, planner, _audit_log, _guard = _build_test_harness(db_file, turns)
+
+        with TestClient(app) as client:
+            res = client.post(
+                "/api/chat",
+                json={
+                    "user_id": DEMO_USER_ID,
+                    "intent_id": str(uuid4()),
+                    "conversation_id": "chat-math",
+                    "message": "chỉ mình 1 + 3 bằng mấy",
+                },
+            )
+            assert res.status_code == 200
+            body = res.json()
+            assert body["decision"] == "CLARIFY"
+            assert body["draft"] is None
+            assert body["clarify_options"] is None
+            assert body["reply_text"] == "1 + 3 bằng 4 bạn nhé!"
+            assert len(planner.calls) == 1
+
+    def test_two_turn_raw_phone_account_preserves_suggested_alias_and_saves_contact_post_pin(
+        self, db_file
+    ):
+        turns = [
+            PlannerTurnResult(
+                text="Mình đã ghi nhận tài khoản <ACCT_1> MB Bank. Bạn muốn chuyển bao nhiêu tiền ạ?"
+            ),
+            # Giả lập LLM quên truyền suggested_alias ở Turn 2 -> backend tự kế thừa từ Turn 1 ("Kiệt")
+            PlannerTurnResult(
+                tool_calls=[
+                    ToolCall(
+                        "create_draft_transfer",
+                        {
+                            "intent_id": "ignored",
+                            "recipient_ref": "<ACCT_1>",
+                            "bank_code": "MB",
+                            "amount": 100_000,
+                            "note": "Chuyển cho Kiệt",
+                            "source_type": "CHAT_RAW_ACCT",
+                        },
+                    )
+                ]
+            ),
+            PlannerTurnResult(tool_calls=[ToolCall("lookup_contact", {"query": "Kiệt"})]),
+            PlannerTurnResult(
+                tool_calls=[
+                    ToolCall(
+                        "create_draft_transfer",
+                        {
+                            "intent_id": "ignored",
+                            "recipient_ref": "C_001_placeholder",
+                            "bank_code": "MB",
+                            "amount": 50_000,
+                            "source_type": "CHAT_CONTACT",
+                        },
+                    )
+                ]
+            ),
+        ]
+        app, _orch, planner, audit_log, _guard = _build_test_harness(db_file, turns)
+
+        with TestClient(app) as client:
+            r1 = client.post(
+                "/api/chat",
+                json={
+                    "user_id": DEMO_USER_ID,
+                    "intent_id": str(uuid4()),
+                    "conversation_id": "chat-kiet-save",
+                    "message": "chuyển cho Kiệt 0981530964 MB Bank đi",
+                },
+            )
+            assert r1.status_code == 200
+            assert r1.json()["decision"] == "CLARIFY"
+            assert "0981530964" not in r1.json()["reply_text"]
+
+            r2 = client.post(
+                "/api/chat",
+                json={
+                    "user_id": DEMO_USER_ID,
+                    "intent_id": str(uuid4()),
+                    "conversation_id": "chat-kiet-save",
+                    "message": "100k",
+                },
+            )
+            assert r2.status_code == 200
+            b2 = r2.json()
+            assert b2["decision"] == "REQUIRE_HITL"
+            assert b2["draft"]["recipient_account"] == "0981530964"
+            assert b2["draft"]["bank_code"] == "MB"
+            assert b2["draft"]["suggested_alias"] == "Kiệt"
+            assert b2["draft"]["recipient_name"] == "Kiệt"
+
+            conf = client.post(
+                f"/api/drafts/{b2['draft']['tx_id']}/confirm",
+                json={"user_id": DEMO_USER_ID, "pin_code": DEMO_PIN, "save_alias": True},
+            )
+            assert conf.status_code == 200
+            assert conf.json()["alias_saved"] == "Kiệt"
+
+            # Kiểm tra danh bạ đã lưu trong wallet state & tìm lại qua lookup_contact
+            st = client.get(f"/api/wallet/state?user_id={DEMO_USER_ID}").json()
+            kiet_contacts = [c for c in st["contacts"] if c["account_number"] == "0981530964"]
+            assert len(kiet_contacts) == 1
+            assert kiet_contacts[0]["full_name"] == "Kiệt"
+            assert "Kiệt" in kiet_contacts[0]["aliases"]
+
+            # Kiểm tra Turn 3 lookup_contact("Kiệt") tìm thấy đúng contact mới
+            # Cập nhật recipient_ref ở turn 4 sang contact_id vừa tạo
+            planner._turns[-1] = PlannerTurnResult(
+                tool_calls=[
+                    ToolCall(
+                        "create_draft_transfer",
+                        {
+                            "intent_id": "ignored",
+                            "recipient_ref": kiet_contacts[0]["contact_id"],
+                            "bank_code": "MB",
+                            "amount": 50_000,
+                            "source_type": "CHAT_CONTACT",
+                        },
+                    )
+                ]
+            )
+            r3 = client.post(
+                "/api/chat",
+                json={
+                    "user_id": DEMO_USER_ID,
+                    "intent_id": str(uuid4()),
+                    "conversation_id": "chat-kiet-save",
+                    "message": "chuyển thêm cho Kiệt 50k đi",
+                },
+            )
+            assert r3.status_code == 200
+            b3 = r3.json()
+            assert b3["decision"] == "REQUIRE_HITL"
+            assert b3["draft"] is not None
+            assert b3["draft"]["recipient_account"] == "0981530964"
+            assert b3["draft"]["recipient_name"] == "Kiệt"
+            assert b3["draft"]["amount"] == 50_000
+
+            joined_outbound = "\n".join(e.payload_preview for e in audit_log.entries())
+            assert "0981530964" not in joined_outbound
+            assert len(planner.calls) >= 4
+
+    def test_diacritic_mismatch_nam_does_not_auto_transfer_and_returns_did_you_mean(self, db_file, db):
+        from app.wallet.privacy_proxy import lookup_contact_with_fuzzy
+
+        res_fuzzy = lookup_contact_with_fuzzy(db, DEMO_USER_ID, "Năm")
+        assert res_fuzzy["matches"] == []
+        assert len(res_fuzzy["fuzzy_matches"]) == 1
+        assert res_fuzzy["fuzzy_matches"][0]["contact_id"] == "C_001"
+
+        turns = [
+            PlannerTurnResult(tool_calls=[ToolCall("lookup_contact", {"query": "Năm"})]),
+            # Giả lập LLM bất chấp did_you_mean và cố gọi create_draft_transfer -> Guardrail phải chặn!
+            PlannerTurnResult(
+                tool_calls=[
+                    ToolCall(
+                        "create_draft_transfer",
+                        {
+                            "intent_id": "ignored",
+                            "recipient_ref": "C_001",
+                            "bank_code": "MB",
+                            "amount": 100_000,
+                            "source_type": "CHAT_CONTACT",
+                        },
+                    )
+                ]
+            ),
+        ]
+        app, _orch, _planner, _audit_log, _guard = _build_test_harness(db_file, turns)
+
+        with TestClient(app) as client:
+            r1 = client.post(
+                "/api/chat",
+                json={
+                    "user_id": DEMO_USER_ID,
+                    "intent_id": str(uuid4()),
+                    "conversation_id": "chat-fuzzy-nam",
+                    "message": "chuyển 100k cho Năm",
+                },
+            )
+            assert r1.status_code == 200
+            b1 = r1.json()
+            assert b1["decision"] == "CLARIFY"
+            assert b1["draft"] is None
+            assert "Nam" in b1["reply_text"]
+            assert any("FUZZY_CONTACT_CONFIRMATION" in r for r in b1["xai_reasons"])
+
+            # Tiền tuyệt đối không bị trừ
+            bal = db.execute("SELECT balance FROM users WHERE user_id = ?", (DEMO_USER_ID,)).fetchone()[0]
+            assert bal == 10_000_000
+
+    def test_terse_message_without_transfer_verb_requires_confirmation(self, db_file, db):
+        turns = [
+            PlannerTurnResult(tool_calls=[ToolCall("lookup_contact", {"query": "Nam"})]),
+            PlannerTurnResult(
+                tool_calls=[
+                    ToolCall(
+                        "create_draft_transfer",
+                        {
+                            "intent_id": "ignored",
+                            "recipient_ref": "C_001",
+                            "bank_code": "MB",
+                            "amount": 100_000,
+                            "source_type": "CHAT_CONTACT",
+                        },
+                    )
+                ]
+            ),
+        ]
+        app, _orch, _planner, _audit_log, _guard = _build_test_harness(db_file, turns)
+
+        with TestClient(app) as client:
+            r1 = client.post(
+                "/api/chat",
+                json={
+                    "user_id": DEMO_USER_ID,
+                    "intent_id": str(uuid4()),
+                    "conversation_id": "chat-terse-nam",
+                    "message": "Nam 100k",
+                },
+            )
+            assert r1.status_code == 200
+            b1 = r1.json()
+            assert b1["decision"] == "CLARIFY"
+            assert b1["draft"] is None
+            assert any("TRANSFER_INTENT_CONFIRMATION" in r for r in b1["xai_reasons"])
+
+            bal_mid = db.execute("SELECT balance FROM users WHERE user_id = ?", (DEMO_USER_ID,)).fetchone()[0]
+            assert bal_mid == 10_000_000
+
+            r2 = client.post(
+                "/api/chat",
+                json={
+                    "user_id": DEMO_USER_ID,
+                    "intent_id": str(uuid4()),
+                    "conversation_id": "chat-terse-nam",
+                    "message": "Đồng ý",
+                },
+            )
+            assert r2.status_code == 200
+            b2 = r2.json()
+            assert b2["decision"] == "PASS_AUTO"
+            assert b2["draft"]["amount"] == 100_000
+            assert b2["new_balance"] == 9_900_000
+
+    def test_existing_contact_draft_omits_suggested_alias_in_orchestrator(self, db_file):
+        turns = [
+            PlannerTurnResult(
+                tool_calls=[
+                    ToolCall(
+                        "create_draft_transfer",
+                        {
+                            "intent_id": "ignored",
+                            "recipient_ref": "C_001",
+                            "bank_code": "MB",
+                            "amount": 200_000,
+                            "source_type": "CHAT_CONTACT",
+                            "suggested_alias": "anh bạn thân",
+                        },
+                    )
+                ]
+            ),
+            PlannerTurnResult(
+                tool_calls=[
+                    ToolCall(
+                        "create_draft_transfer",
+                        {
+                            "intent_id": "ignored",
+                            "recipient_ref": "<ACCT_1>",
+                            "bank_code": "MB",
+                            "amount": 200_000,
+                            "source_type": "CHAT_RAW_ACCT",
+                            "suggested_alias": "anh Nam",
+                        },
+                    )
+                ]
+            ),
+        ]
+        app, _orch, _planner, _audit_log, _guard = _build_test_harness(db_file, turns)
+
+        with TestClient(app) as client:
+            r1 = client.post(
+                "/api/chat",
+                json={
+                    "user_id": DEMO_USER_ID,
+                    "intent_id": str(uuid4()),
+                    "conversation_id": "orch-existing-contact",
+                    "message": "Chuyển 200k cho anh bạn thân C_001",
+                },
+            )
+            assert r1.status_code == 200
+            b1 = r1.json()
+            assert b1["decision"] == "REQUIRE_HITL"
+            assert b1["draft"]["recipient_account"] == "9001234567"
+            assert b1["draft"]["suggested_alias"] is None
+
+            r2 = client.post(
+                "/api/chat",
+                json={
+                    "user_id": DEMO_USER_ID,
+                    "intent_id": str(uuid4()),
+                    "conversation_id": "orch-existing-raw",
+                    "message": "Chuyển 200k cho anh Nam 9001234567 MB Bank",
+                },
+            )
+            assert r2.status_code == 200
+            b2 = r2.json()
+            assert b2["decision"] == "REQUIRE_HITL"
+            assert b2["draft"]["recipient_account"] == "9001234567"
+            assert b2["draft"]["suggested_alias"] is None
+
+    def test_orchestrator_config_defaults_minimal_thinking_and_skips_lite(self, monkeypatch):
+        monkeypatch.delenv("GEMINI_THINKING_LEVEL", raising=False)
+        cfg_default = OrchestratorConfig.from_env()
+        assert cfg_default.thinking_level == "MINIMAL"
+
+        monkeypatch.setenv("GEMINI_THINKING_LEVEL", "NONE")
+        cfg_none = OrchestratorConfig.from_env()
+        assert cfg_none.thinking_level == "MINIMAL"
+
+        monkeypatch.setenv("GEMINI_THINKING_LEVEL", "DEFAULT")
+        cfg_raw = OrchestratorConfig.from_env()
+        assert cfg_raw.thinking_level is None
+
+        guard = PrivacyGuard(PrivacyProxy())
+        audit = OutboundAuditLog()
+        client = GeminiPlannerClient(
+            OrchestratorConfig(
+                mode="llm",
+                api_keys=("test-key",),
+                model="gemini-3.6-flash",
+                fallback_models=("gemini-3.5-flash-lite",),
+                thinking_level="MINIMAL",
+            ),
+            guard,
+            audit,
+        )
+        tools = build_gemini_tool_declarations()
+        gen_36 = client._build_config(tools, "gemini-3.6-flash")
+        assert gen_36.thinking_config is not None
+        assert str(gen_36.thinking_config.thinking_level).endswith("MINIMAL")
+
+        gen_lite = client._build_config(tools, "gemini-3.5-flash-lite")
+        assert gen_lite.thinking_config is None

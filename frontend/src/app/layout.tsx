@@ -18,7 +18,7 @@ const jetBrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "SafePay Agent",
   description:
-    "Trợ lý AI hỗ trợ thanh toán ví điện tử MoMo — Lá chắn bảo mật 3D & Privacy-by-Design",
+    "Trợ lý AI hỗ trợ thanh toán ví điện tử — Lá chắn bảo mật 3D & Privacy-by-Design",
 };
 
 const STRIP_EXTENSION_ATTRS_SCRIPT = `(function(){try{var c=function(r){if(!r||!r.querySelectorAll)return;var l=r.querySelectorAll("[bis_skin_checked]");for(var i=0;i<l.length;i++)l[i].removeAttribute("bis_skin_checked")};c(document.documentElement);var o=new MutationObserver(function(m){for(var i=0;i<m.length;i++){var x=m[i];if(x.type==="attributes"&&x.attributeName==="bis_skin_checked"&&x.target){x.target.removeAttribute("bis_skin_checked")}else if(x.type==="childList"){for(var j=0;j<x.addedNodes.length;j++){var n=x.addedNodes[j];if(n&&n.nodeType===1){if(n.hasAttribute&&n.hasAttribute("bis_skin_checked"))n.removeAttribute("bis_skin_checked");c(n)}}}}});o.observe(document.documentElement,{attributes:true,attributeFilter:["bis_skin_checked"],childList:true,subtree:true});window.addEventListener("load",function(){setTimeout(function(){o.disconnect()},2000)},{once:true});setTimeout(function(){o.disconnect()},6000)}catch(e){}})();`;

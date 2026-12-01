@@ -1,11 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { AnimatePresence, motion } from "framer-motion";
 import {
+  AlertCircle,
   AlertTriangle,
   ArrowRight,
   Bot,
+  Check,
+  CheckCheck,
   Menu,
   Mic,
   MicOff,
@@ -15,13 +17,16 @@ import {
   RotateCcw,
   SendHorizontal,
   ShieldAlert,
-  ShieldCheck,
+  Sparkles,
   Upload,
   WifiOff,
   X,
 } from "lucide-react";
 import { AgentShieldViewport } from "@/components/3d/AgentShieldViewport";
+import { ShieldOrbFallback } from "@/components/3d/ShieldOrbFallback";
+import { MarkdownMessage } from "@/components/MarkdownMessage";
 import { PaymentConfirmCard, formatVnd } from "@/components/PaymentConfirmCard";
+import { SafePayLogo } from "@/components/SafePayLogo";
 import { cn } from "@/lib/utils";
 import type { ClarifyOption, DraftObject } from "@/services/demoService";
 import type {
@@ -37,13 +42,14 @@ export interface AgentChatProps {
   activeWallet: WalletSourceId;
   auraState: ShieldAuraState;
   shieldBoost: boolean;
+  reducedEffects?: boolean;
   onConfirmHoverChange: (hovered: boolean) => void;
-  inputValue: string;
-  onInputChange: (value: string) => void;
+  composerPreset: { key: number; text: string };
   receipt: File | null;
   onReceiptSelect: (event: React.ChangeEvent<HTMLInputElement>) => void;
   onClearReceipt: () => void;
   onSend: (rawText: string, file?: File, option?: ClarifyOption) => void;
+  onRetryMessage?: (userItemId: string, text: string) => void;
   onOpenConfirm: (draft: DraftObject) => void;
   onCancelDraft: (draft: DraftObject) => void;
   onResetDemo: () => void;
@@ -55,6 +61,7 @@ export interface AgentChatProps {
   isDemoOfflineMode: boolean;
   onRetryBackend: () => void;
   onEnableDemoOffline: () => void;
+  onDisableDemoOffline?: () => void;
   onOpenMobileSidebar: () => void;
   onToggleRightVault: () => void;
   showRightVault: boolean;
@@ -142,45 +149,40 @@ interface SpeechRecognitionLike {
   stop: () => void;
 }
 
-export function AgentChat({
-  session,
-  balance,
-  activeWallet,
-  auraState,
-  shieldBoost,
-  onConfirmHoverChange,
-  inputValue,
-  onInputChange,
+function formatMsgTime(iso: string): string {
+  if (!iso) return "";
+  try {
+    return new Date(iso).toLocaleTimeString("vi-VN", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return "";
+  }
+}
+
+interface ChatComposerProps {
+  initialText: string;
+  receipt: File | null;
+  isBusy: boolean;
+  onReceiptSelect: (event: React.ChangeEvent<HTMLInputElement>) => void;
+  onClearReceipt: () => void;
+  onSend: (rawText: string, file?: File, option?: ClarifyOption) => void;
+}
+
+const ChatComposer = React.memo(function ChatComposer({
+  initialText,
   receipt,
+  isBusy,
   onReceiptSelect,
   onClearReceipt,
   onSend,
-  onOpenConfirm,
-  onCancelDraft,
-  onResetDemo,
-  isBusy,
-  isSending,
-  isResetting,
-  cancellingTxId,
-  backendReachable,
-  isDemoOfflineMode,
-  onRetryBackend,
-  onEnableDemoOffline,
-  onOpenMobileSidebar,
-  onToggleRightVault,
-  showRightVault,
-}: AgentChatProps) {
-  const listEndRef = React.useRef<HTMLDivElement>(null);
+}: ChatComposerProps) {
+  const [draftText, setDraftText] = React.useState(initialText);
   const uploadRef = React.useRef<HTMLInputElement>(null);
   const quickRef = React.useRef<HTMLDivElement>(null);
   const recognitionRef = React.useRef<SpeechRecognitionLike | null>(null);
   const [isListening, setIsListening] = React.useState(false);
-
-  const hasMessages = session.items.length > 0;
-
-  React.useEffect(() => {
-    listEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [session.items, isSending]);
 
   React.useEffect(() => {
     const el = quickRef.current;
@@ -218,7 +220,7 @@ export function AgentChat({
     if (!SpeechRec) {
       setIsListening(true);
       window.setTimeout(() => {
-        onInputChange("Chuyển 500k cho thằng Nam");
+        setDraftText("Chuyển 500k cho thằng Nam");
         setIsListening(false);
       }, 1100);
       return;
@@ -232,7 +234,7 @@ export function AgentChat({
       recognition.onresult = (event) => {
         const transcript = event.results?.[0]?.[0]?.transcript?.trim();
         if (transcript) {
-          onInputChange(transcript);
+          setDraftText(transcript);
         }
       };
       recognition.onerror = () => setIsListening(false);
@@ -247,8 +249,167 @@ export function AgentChat({
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSend(inputValue, receipt ?? undefined);
+    const clean = draftText.trim();
+    if (!clean || isBusy) return;
+    setDraftText("");
+    onSend(clean, receipt ?? undefined);
   };
+
+  return (
+    <footer className="shrink-0 px-4 pt-2 pb-4 sm:px-6">
+      <div className="mx-auto w-full max-w-[760px] space-y-2.5">
+        {/* Quick-action chips */}
+        <div
+          ref={quickRef}
+          className="quick-scroll flex gap-2 overflow-x-auto pb-0.5"
+          aria-label="Gợi ý lệnh nhanh"
+        >
+          {QUICK_ACTIONS.map((pill) => (
+            <button
+              key={pill.label}
+              type="button"
+              disabled={isBusy}
+              onClick={() => onSend(pill.getCommand(Boolean(receipt)))}
+              className="interactive-chip shrink-0 px-3.5 py-1.5 text-xs font-medium text-slate-200 hover:text-white disabled:opacity-45 cursor-pointer"
+            >
+              {pill.label}
+            </button>
+          ))}
+        </div>
+
+        {receipt && (
+          <div className="inline-flex max-w-full items-center gap-2 rounded-full bg-[#D82D8B]/18 px-3 py-1 text-xs text-pink-100">
+            <QrCode className="size-3.5 shrink-0 text-pink-300" />
+            <span className="truncate">{receipt.name}</span>
+            <button
+              type="button"
+              aria-label="Bỏ ảnh hóa đơn"
+              disabled={isBusy}
+              onClick={onClearReceipt}
+              className="rounded-full p-0.5 hover:bg-white/15 cursor-pointer"
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* Single Unified Command Capsule (no heavy backdrop blur for snappy typing) */}
+        <form
+          onSubmit={handleFormSubmit}
+          className="flex items-center gap-1.5 rounded-full border border-white/[0.1] bg-[#180b24]/95 p-1.5 transition-colors duration-150 hover:border-white/20 focus-within:border-[#D82D8B]/60 focus-within:shadow-[0_0_18px_rgba(216,45,139,0.2)]"
+        >
+          <input
+            ref={uploadRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            onChange={onReceiptSelect}
+            hidden
+          />
+
+          <button
+            type="button"
+            aria-label="Tải ảnh hóa đơn hoặc mã QR"
+            title="Tải ảnh hóa đơn / QR"
+            disabled={isBusy}
+            onClick={() => uploadRef.current?.click()}
+            className="flex size-9 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-[#D82D8B]/20 hover:text-pink-200 disabled:opacity-45 cursor-pointer"
+          >
+            <Upload className="size-4" />
+          </button>
+
+          <input
+            type="text"
+            value={draftText}
+            onChange={(e) => setDraftText(e.target.value)}
+            placeholder={
+              receipt
+                ? "Chia hóa đơn cho 4 người rồi chuyển cho thằng Nam..."
+                : "Nhập lệnh thanh toán hoặc hỏi trợ lý AI..."
+            }
+            disabled={isBusy}
+            className="min-w-0 flex-1 bg-transparent px-2 text-sm text-white placeholder:text-slate-400 focus:outline-none disabled:opacity-50"
+          />
+
+          <button
+            type="button"
+            aria-label={
+              isListening ? "Dừng ghi âm" : "Nhập lệnh bằng giọng nói"
+            }
+            title="Ra lệnh giọng nói"
+            disabled={isBusy}
+            onClick={handleToggleVoice}
+            className={cn(
+              "flex h-9 shrink-0 items-center justify-center gap-1 rounded-full px-2.5 transition-colors cursor-pointer",
+              isListening
+                ? "bg-fuchsia-500/25 text-fuchsia-100 shadow-[0_0_14px_rgba(216,45,139,0.45)]"
+                : "text-slate-400 hover:bg-[#D82D8B]/20 hover:text-pink-200"
+            )}
+          >
+            {isListening ? (
+              <>
+                <MicOff className="size-4" />
+                <span className="flex items-center gap-0.5">
+                  <span className="h-2 w-0.5 animate-pulse rounded-full bg-fuchsia-300" />
+                  <span className="h-3.5 w-0.5 animate-pulse rounded-full bg-pink-300" />
+                  <span className="h-2.5 w-0.5 animate-pulse rounded-full bg-fuchsia-300" />
+                </span>
+              </>
+            ) : (
+              <Mic className="size-4" />
+            )}
+          </button>
+
+          <button
+            type="submit"
+            disabled={isBusy || !draftText.trim()}
+            aria-label="Gửi lệnh"
+            className="btn-momo-shine flex size-9 shrink-0 items-center justify-center text-white transition-transform active:scale-95 disabled:opacity-40 cursor-pointer"
+          >
+            <SendHorizontal className="size-4" />
+          </button>
+        </form>
+      </div>
+    </footer>
+  );
+});
+
+export const AgentChat = React.memo(function AgentChat({
+  session,
+  balance,
+  activeWallet,
+  auraState,
+  shieldBoost,
+  reducedEffects = true,
+  onConfirmHoverChange,
+  composerPreset,
+  receipt,
+  onReceiptSelect,
+  onClearReceipt,
+  onSend,
+  onRetryMessage,
+  onOpenConfirm,
+  onCancelDraft,
+  onResetDemo,
+  isBusy,
+  isSending,
+  isResetting,
+  cancellingTxId,
+  backendReachable,
+  isDemoOfflineMode,
+  onRetryBackend,
+  onEnableDemoOffline,
+  onDisableDemoOffline,
+  onOpenMobileSidebar,
+  onToggleRightVault,
+  showRightVault,
+}: AgentChatProps) {
+  const listEndRef = React.useRef<HTMLDivElement>(null);
+
+  const hasMessages = session.items.length > 0;
+
+  React.useEffect(() => {
+    listEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [session.items.length, isSending]);
 
   const statusSubtitle = getAuraSubtitle(auraState, isSending);
 
@@ -268,16 +429,14 @@ export function AgentChat({
 
           {hasMessages ? (
             <div className="shrink-0">
-              <AgentShieldViewport
+              <ShieldOrbFallback
                 variant="compact"
                 state={auraState}
                 boost={shieldBoost}
               />
             </div>
           ) : (
-            <div className="bubble-pill-primary flex size-8 shrink-0 items-center justify-center text-white">
-              <ShieldCheck className="size-4" />
-            </div>
+            <SafePayLogo size={34} />
           )}
 
           <div className="min-w-0">
@@ -365,25 +524,45 @@ export function AgentChat({
         </div>
       )}
 
+      {isDemoOfflineMode && (
+        <div className="mx-4 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-pink-400/25 bg-[#D82D8B]/10 px-3.5 py-2 text-xs text-pink-100 sm:mx-6">
+          <div className="flex items-center gap-2">
+            <Sparkles className="size-4 shrink-0 text-pink-300" />
+            <span>
+              Đang chạy <strong>Chế độ Mô phỏng Offline</strong> (chưa dùng Gemini AI) — kết nối Live Backend để trò chuyện tự do với AI.
+            </span>
+          </div>
+          {onDisableDemoOffline && (
+            <button
+              type="button"
+              onClick={onDisableDemoOffline}
+              className="rounded-full border border-pink-300/35 bg-white/10 px-3 py-1 text-[11px] font-semibold text-white transition hover:bg-white/20 cursor-pointer"
+            >
+              Chuyển sang Live Backend
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Conversational Stream */}
       <main className="shield-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">
         <div className="mx-auto flex w-full max-w-[760px] flex-col gap-5">
           {!hasMessages ? (
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3 }}
-              className="flex flex-col items-center justify-center pt-4 pb-2 text-center"
-            >
+            <div className="flex flex-col items-center justify-center pt-4 pb-2 text-center">
               <div className="relative flex items-center justify-center">
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute size-48 rounded-full bg-[#D82D8B]/18 blur-3xl"
+                  style={{
+                    background:
+                      "radial-gradient(circle, rgba(216,45,139,0.22) 0%, transparent 70%)",
+                  }}
+                  className="pointer-events-none absolute size-56 rounded-full"
                 />
                 <AgentShieldViewport
                   variant="hero"
                   state={auraState}
                   boost={shieldBoost}
+                  reducedEffects={reducedEffects}
                 />
               </div>
 
@@ -417,21 +596,20 @@ export function AgentChat({
                   </button>
                 ))}
               </div>
-            </motion.div>
+            </div>
           ) : (
-            <AnimatePresence initial={false}>
+            <div className="flex flex-col gap-5">
               {session.items.map((item: ChatItem) => {
                 if (item.kind === "user") {
+                  const status = item.deliveryStatus ?? "sent";
+                  const msgTime = formatMsgTime(item.timestamp);
                   return (
-                    <motion.div
+                    <div
                       key={item.id}
-                      initial={{ opacity: 0, y: 8, scale: 0.98 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      transition={{ type: "spring", stiffness: 380, damping: 24 }}
-                      className="flex justify-end"
+                      className="flex flex-col items-end gap-1"
                     >
                       <div className="bubble-user-msg max-w-[85%] sm:max-w-[72%] px-4 py-2.5 text-sm font-medium text-white break-words">
-                        <p>{item.text}</p>
+                        <p className="whitespace-pre-wrap">{item.text}</p>
                         {item.receiptName && (
                           <div className="mt-1 inline-flex items-center gap-1.5 text-[11px] text-pink-100/90">
                             <QrCode className="size-3" />
@@ -439,18 +617,47 @@ export function AgentChat({
                           </div>
                         )}
                       </div>
-                    </motion.div>
+
+                      <div className="flex items-center gap-1.5 pr-1 text-[10px]">
+                        {status === "sending" ? (
+                          <span className="inline-flex items-center gap-1 text-slate-400">
+                            <Check className="size-3 animate-pulse text-pink-300" />
+                            Đang gửi...
+                          </span>
+                        ) : status === "failed" ? (
+                          <span className="inline-flex items-center gap-1.5 text-amber-300">
+                            <AlertCircle className="size-3" />
+                            <span>Gửi thất bại</span>
+                            {onRetryMessage && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => onRetryMessage(item.id, item.text)}
+                                className="font-semibold text-pink-300 underline underline-offset-2 hover:text-pink-200 disabled:opacity-50 cursor-pointer"
+                              >
+                                Thử lại
+                              </button>
+                            )}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-slate-400">
+                            <CheckCheck className="size-3.5 text-pink-300" />
+                            <span>Đã gửi</span>
+                            {msgTime && (
+                              <span className="text-slate-500">· {msgTime}</span>
+                            )}
+                          </span>
+                        )}
+                      </div>
+                    </div>
                   );
                 }
 
                 if (item.kind === "notice") {
                   const isBlockedNotice = item.decision === "BLOCK_ANOMALY";
                   return (
-                    <motion.div
+                    <div
                       key={item.id}
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ type: "spring", stiffness: 360, damping: 24 }}
                       className="flex items-start gap-3"
                     >
                       <div
@@ -476,11 +683,14 @@ export function AgentChat({
                               <AlertTriangle className="size-3" /> Chặn rủi ro
                             </span>
                           )}
+                          {item.gatekeeperLatencyMs != null && (
+                            <span className="inline-flex items-center rounded-full bg-white/[0.06] px-2 py-0.5 font-mono text-[10px] font-medium text-pink-200">
+                              ONNX · {item.gatekeeperLatencyMs.toFixed(1)}ms
+                            </span>
+                          )}
                         </div>
 
-                        <p className="whitespace-pre-line text-xs sm:text-sm leading-relaxed text-slate-200">
-                          {item.text}
-                        </p>
+                        <MarkdownMessage content={item.text} />
 
                         {item.xaiReasons && item.xaiReasons.length > 0 && (
                           <ul
@@ -521,13 +731,16 @@ export function AgentChat({
                             </div>
                           )}
                       </div>
-                    </motion.div>
+                    </div>
                   );
                 }
 
                 // Draft / Payment Confirm Widget
                 return (
-                  <div key={item.id} className="flex items-start gap-3">
+                  <div
+                    key={item.id}
+                    className="flex items-start gap-3"
+                  >
                     <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-[#D82D8B]/20 text-pink-200">
                       <Bot className="size-4" />
                     </div>
@@ -548,6 +761,7 @@ export function AgentChat({
                         walletSource={item.walletSource ?? activeWallet}
                         riskScore={item.riskScore}
                         xaiReasons={item.xaiReasons}
+                        gatekeeperLatencyMs={item.gatekeeperLatencyMs}
                         onConfirmClick={onOpenConfirm}
                         onCancelClick={onCancelDraft}
                         onConfirmHoverChange={onConfirmHoverChange}
@@ -558,145 +772,34 @@ export function AgentChat({
                   </div>
                 );
               })}
-            </AnimatePresence>
+            </div>
           )}
 
           {isSending && (
-            <motion.div
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="flex items-center gap-3"
-            >
+            <div className="flex items-center gap-3">
               <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-fuchsia-500/20 text-fuchsia-300">
                 <Bot className="size-4 animate-pulse" />
               </div>
               <div className="flex items-center gap-2 text-xs font-medium text-fuchsia-200">
-                <span className="size-2 rounded-full bg-fuchsia-400 animate-ping" />
+                <span className="size-2 rounded-full bg-fuchsia-400 animate-pulse" />
                 Đang ẩn danh PII &amp; chạy Lá chắn kiểm duyệt AI...
               </div>
-            </motion.div>
+            </div>
           )}
 
           <div ref={listEndRef} />
         </div>
       </main>
 
-      {/* Floating Minimalist Bottom Input Area */}
-      <footer className="shrink-0 px-4 pt-2 pb-4 sm:px-6">
-        <div className="mx-auto w-full max-w-[760px] space-y-2.5">
-          {/* Quick-action chips */}
-          <div
-            ref={quickRef}
-            className="quick-scroll flex gap-2 overflow-x-auto pb-0.5"
-            aria-label="Gợi ý lệnh nhanh"
-          >
-            {QUICK_ACTIONS.map((pill) => (
-              <button
-                key={pill.label}
-                type="button"
-                disabled={isBusy}
-                onClick={() => onSend(pill.getCommand(Boolean(receipt)))}
-                className="interactive-chip shrink-0 px-3.5 py-1.5 text-xs font-medium text-slate-200 hover:text-white disabled:opacity-45 cursor-pointer"
-              >
-                {pill.label}
-              </button>
-            ))}
-          </div>
-
-          {receipt && (
-            <div className="inline-flex max-w-full items-center gap-2 rounded-full bg-[#D82D8B]/18 px-3 py-1 text-xs text-pink-100">
-              <QrCode className="size-3.5 shrink-0 text-pink-300" />
-              <span className="truncate">{receipt.name}</span>
-              <button
-                type="button"
-                aria-label="Bỏ ảnh hóa đơn"
-                disabled={isBusy}
-                onClick={onClearReceipt}
-                className="rounded-full p-0.5 hover:bg-white/15 cursor-pointer"
-              >
-                <X className="size-3.5" />
-              </button>
-            </div>
-          )}
-
-          {/* Single Unified Glass Command Capsule */}
-          <form
-            onSubmit={handleFormSubmit}
-            className="flex items-center gap-1.5 rounded-full border border-white/[0.1] bg-[#180b24]/85 p-1.5 backdrop-blur-xl transition-all duration-200 hover:border-white/20 focus-within:border-[#D82D8B]/60 focus-within:shadow-[0_0_24px_rgba(216,45,139,0.2)]"
-          >
-            <input
-              ref={uploadRef}
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              onChange={onReceiptSelect}
-              hidden
-            />
-
-            <button
-              type="button"
-              aria-label="Tải ảnh hóa đơn hoặc mã QR"
-              title="Tải ảnh hóa đơn / QR"
-              disabled={isBusy}
-              onClick={() => uploadRef.current?.click()}
-              className="flex size-9 shrink-0 items-center justify-center rounded-full text-slate-400 transition-all hover:bg-[#D82D8B]/20 hover:text-pink-200 disabled:opacity-45 cursor-pointer"
-            >
-              <Upload className="size-4" />
-            </button>
-
-            <input
-              type="text"
-              value={inputValue}
-              onChange={(e) => onInputChange(e.target.value)}
-              placeholder={
-                receipt
-                  ? "Chia hóa đơn cho 4 người rồi chuyển cho thằng Nam..."
-                  : "Nhập lệnh thanh toán hoặc hỏi trợ lý AI..."
-              }
-              disabled={isBusy}
-              className="min-w-0 flex-1 bg-transparent px-2 text-sm text-white placeholder:text-slate-400 focus:outline-none disabled:opacity-50"
-            />
-
-            <button
-              type="button"
-              aria-label={
-                isListening ? "Dừng ghi âm" : "Nhập lệnh bằng giọng nói"
-              }
-              title="Ra lệnh giọng nói"
-              disabled={isBusy}
-              onClick={handleToggleVoice}
-              className={cn(
-                "flex h-9 shrink-0 items-center justify-center gap-1 rounded-full px-2.5 transition-all cursor-pointer",
-                isListening
-                  ? "bg-fuchsia-500/25 text-fuchsia-100 shadow-[0_0_14px_rgba(216,45,139,0.45)]"
-                  : "text-slate-400 hover:bg-[#D82D8B]/20 hover:text-pink-200"
-              )}
-            >
-              {isListening ? (
-                <>
-                  <MicOff className="size-4" />
-                  <span className="flex items-center gap-0.5">
-                    <span className="h-2 w-0.5 animate-pulse rounded-full bg-fuchsia-300" />
-                    <span className="h-3.5 w-0.5 animate-pulse rounded-full bg-pink-300" />
-                    <span className="h-2.5 w-0.5 animate-pulse rounded-full bg-fuchsia-300" />
-                  </span>
-                </>
-              ) : (
-                <Mic className="size-4" />
-              )}
-            </button>
-
-            <motion.button
-              type="submit"
-              whileTap={{ scale: 0.94 }}
-              disabled={isBusy || !inputValue.trim()}
-              aria-label="Gửi lệnh"
-              className="btn-momo-shine flex size-9 shrink-0 items-center justify-center text-white disabled:opacity-40 cursor-pointer"
-            >
-              <SendHorizontal className="size-4" />
-            </motion.button>
-          </form>
-        </div>
-      </footer>
+      <ChatComposer
+        key={composerPreset.key}
+        initialText={composerPreset.text}
+        receipt={receipt}
+        isBusy={isBusy}
+        onReceiptSelect={onReceiptSelect}
+        onClearReceipt={onClearReceipt}
+        onSend={onSend}
+      />
     </div>
   );
-}
+});

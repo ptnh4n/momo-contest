@@ -116,7 +116,8 @@
           "xai_reasons": { "type": "array", "items": { "type": "string" } },
           "draft": { "oneOf": [{ "$ref": "#/components/schemas/DraftView" }, { "type": "null" }] },
           "clarify_options": { "oneOf": [{ "$ref": "#/components/schemas/ClarifyOptions" }, { "type": "null" }] },
-          "new_balance": { "type": ["integer", "null"], "description": "Chỉ có khi PASS_AUTO đã thực thi." }
+          "new_balance": { "type": ["integer", "null"], "description": "Chỉ có khi PASS_AUTO đã thực thi." },
+          "gatekeeper_latency_ms": { "type": ["number", "null"], "minimum": 0, "description": "Độ trễ suy luận thực tế của ONNX Gatekeeper (ms), chỉ có khi Gatekeeper chạy đánh giá." }
         }
       },
       "DraftView": {

@@ -5,12 +5,17 @@ from ml.gatekeeper.inference import (
     OnnxGatekeeper,
     TabularOnlyOnnxGatekeeper,
 )
-from ml.gatekeeper.model import SafePayGatekeeper, TabularOnlyGatekeeper
 
 __all__ = [
     "GatekeeperPrediction",
     "OnnxGatekeeper",
-    "SafePayGatekeeper",
-    "TabularOnlyGatekeeper",
     "TabularOnlyOnnxGatekeeper",
 ]
+
+try:
+    from ml.gatekeeper.model import SafePayGatekeeper, TabularOnlyGatekeeper
+except ImportError:
+    SafePayGatekeeper = None  # type: ignore[assignment,misc]
+    TabularOnlyGatekeeper = None  # type: ignore[assignment,misc]
+else:
+    __all__.extend(["SafePayGatekeeper", "TabularOnlyGatekeeper"])

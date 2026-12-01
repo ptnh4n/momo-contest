@@ -4,11 +4,6 @@ import * as React from "react";
 import * as THREE from "three";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Edges, Float, Sparkles } from "@react-three/drei";
-import {
-  Bloom,
-  ChromaticAberration,
-  EffectComposer,
-} from "@react-three/postprocessing";
 import { ShieldOrbFallback } from "@/components/3d/ShieldOrbFallback";
 import { cn } from "@/lib/utils";
 import type { ShieldAuraState } from "@/types/chat";
@@ -186,7 +181,7 @@ function AgentShieldSceneRig({
   const innerCoreRef = React.useRef<THREE.Mesh>(null);
   const bubbleMatRef = React.useRef<THREE.ShaderMaterial>(null);
   const plateRefs = React.useRef<(THREE.Group | null)[]>([]);
-  const plateMatRefs = React.useRef<(THREE.MeshPhysicalMaterial | null)[]>([]);
+  const plateMatRefs = React.useRef<(THREE.MeshStandardMaterial | null)[]>([]);
   const ringOneMatRef = React.useRef<THREE.MeshBasicMaterial>(null);
   const ringTwoMatRef = React.useRef<THREE.MeshBasicMaterial>(null);
   const coreMatRef = React.useRef<THREE.MeshStandardMaterial>(null);
@@ -401,7 +396,7 @@ function AgentShieldSceneRig({
 
           {/* Liquid-bubble refracting core */}
           <mesh>
-            <sphereGeometry args={[0.96, 64, 64]} />
+            <sphereGeometry args={[0.96, 28, 28]} />
             <shaderMaterial ref={bubbleMatRef} args={[shaderArgs]} />
           </mesh>
 
@@ -416,14 +411,14 @@ function AgentShieldSceneRig({
               >
                 <mesh>
                   <cylinderGeometry args={[0.31, 0.31, 0.045, 6]} />
-                  <meshPhysicalMaterial
+                  <meshStandardMaterial
                     ref={(el) => {
                       plateMatRefs.current[idx] = el;
                     }}
                     color="#D82D8B"
                     emissive="#D82D8B"
                     emissiveIntensity={0.35}
-                    roughness={0.18}
+                    roughness={0.22}
                     metalness={0.25}
                     transparent
                     opacity={0.34}
@@ -436,7 +431,7 @@ function AgentShieldSceneRig({
 
           {/* Dual gyroscopic orbital rings */}
           <mesh ref={ringOneRef} rotation={[1.08, 0.25, 0]}>
-            <torusGeometry args={[1.38, 0.018, 16, 96]} />
+            <torusGeometry args={[1.38, 0.018, 8, 48]} />
             <meshBasicMaterial
               ref={ringOneMatRef}
               color="#D82D8B"
@@ -446,7 +441,7 @@ function AgentShieldSceneRig({
           </mesh>
 
           <mesh ref={ringTwoRef} rotation={[0.45, 0.85, 0.5]}>
-            <torusGeometry args={[1.56, 0.014, 16, 96]} />
+            <torusGeometry args={[1.56, 0.014, 8, 48]} />
             <meshBasicMaterial
               ref={ringTwoMatRef}
               color="#A50064"
@@ -458,7 +453,7 @@ function AgentShieldSceneRig({
 
         {variant === "hero" && (
           <Sparkles
-            count={28}
+            count={12}
             scale={3.6}
             size={2.2}
             speed={boost || state === "scanning" ? 1.1 : 0.45}
@@ -467,26 +462,6 @@ function AgentShieldSceneRig({
           />
         )}
       </group>
-
-      {variant === "hero" && (
-        <EffectComposer multisampling={0}>
-          <Bloom
-            mipmapBlur
-            luminanceThreshold={0.42}
-            intensity={boost ? 1.05 : 0.8}
-          />
-          <ChromaticAberration
-            offset={
-              new THREE.Vector2(
-                state === "scanning" || state === "alert" ? 0.0014 : 0.0005,
-                state === "scanning" || state === "alert" ? 0.0014 : 0.0005
-              )
-            }
-            radialModulation={false}
-            modulationOffset={0.15}
-          />
-        </EffectComposer>
-      )}
     </>
   );
 }
@@ -529,6 +504,10 @@ function checkWebGLSupport(): boolean {
 }
 
 const emptySubscribe = () => () => {};
+const subscribeVisibility = (cb: () => void) => {
+  document.addEventListener("visibilitychange", cb);
+  return () => document.removeEventListener("visibilitychange", cb);
+};
 
 export function AgentShieldCanvas({
   state = "idle",
@@ -540,6 +519,11 @@ export function AgentShieldCanvas({
     emptySubscribe,
     checkWebGLSupport,
     () => false
+  );
+  const isPageVisible = React.useSyncExternalStore(
+    subscribeVisibility,
+    () => !document.hidden,
+    () => true
   );
   const pointerRef = React.useRef<{ x: number; y: number }>({ x: 0, y: 0 });
 
@@ -583,7 +567,8 @@ export function AgentShieldCanvas({
       >
         <React.Suspense fallback={fallback}>
           <Canvas
-            dpr={variant === "compact" ? [1, 1.5] : [1, 2]}
+            frameloop={isPageVisible ? "always" : "never"}
+            dpr={[1, 1.25]}
             camera={{
               position: [0, 0, variant === "compact" ? 4.3 : 4.6],
               fov: 40,
@@ -592,7 +577,7 @@ export function AgentShieldCanvas({
               alpha: true,
               antialias: true,
               premultipliedAlpha: false,
-              powerPreference: "high-performance",
+              powerPreference: "default",
             }}
             onCreated={({ gl, scene }) => {
               scene.background = null;

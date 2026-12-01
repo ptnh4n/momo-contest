@@ -68,6 +68,7 @@ class ChatResponse(BaseModel):
     draft: DraftView | None = None
     clarify_options: ClarifyOptions | None = None
     new_balance: int | None = None
+    gatekeeper_latency_ms: float | None = Field(default=None, ge=0.0)
 
 
 class ConfirmRequest(BaseModel):

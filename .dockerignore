@@ -6,5 +6,10 @@
 **/.pytest_cache
 **/*.sqlite*
 **/*.db*
-ml
+ml/data
+ml/kaggle
+ml/results
+ml/tests
+ml/DECISIONS_*.md
+ml/gatekeeper/artifacts/tabular_only*
 qa

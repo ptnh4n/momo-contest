@@ -5,6 +5,7 @@ Luồng nút:
   privacy_ingress -> pre_guardrail -> llm_planner <-> tool_executor -> post_checkpoint -> finalize
 """
 
+import json
 import logging
 import re
 import sqlite3
@@ -54,6 +55,7 @@ from app.wallet.schemas import (
 from app.wallet.service import (
     ClarifyContextStore,
     WalletError,
+    _BANK_RE,
     _PendingClarify,
     _build_response_from_existing_draft,
     _extract_bank_code,
@@ -308,8 +310,15 @@ class SafePayOrchestrator:
             mask_res = self.privacy_guard.mask_text(session_id, req.message)
             acct_token = next(
                 (tok for tok, kind in mask_res.tokens.items() if kind == "ACCT"),
-                prior_ctx.acct_token if prior_ctx else None,
+                None,
             )
+            if acct_token is None and _BANK_RE.search(mask_res.masked_text):
+                acct_token = next(
+                    (tok for tok, kind in mask_res.tokens.items() if kind == "PHONE"),
+                    None,
+                )
+            if acct_token is None and prior_ctx is not None:
+                acct_token = prior_ctx.acct_token
 
             has_image = bool(req.image_base64)
             image_id: str | None = None
@@ -324,6 +333,32 @@ class SafePayOrchestrator:
                 if (req.clarify_choice and req.clarify_choice.contact_id)
                 else (conv_meta.resolved_contact_id if conv_meta else None)
             )
+            has_transfer_intent_ctx = bool(
+                has_image
+                or req.clarify_choice is not None
+                or _TRANSFER_INTENT_RE.search(mask_res.masked_text)
+                or (
+                    conv_meta is not None
+                    and (
+                        conv_meta.awaiting_amount
+                        or conv_meta.pending_confirm_transfer
+                        or conv_meta.resolved_contact_id is not None
+                        or conv_meta.pending_acct_token is not None
+                    )
+                )
+            )
+            pending_suggested_alias = (
+                enforce_no_ocr_alias(
+                    "CHAT_RAW_ACCT",
+                    _extract_recipient_query(mask_res.masked_text),
+                )
+                if (acct_token is not None and not has_image)
+                else (
+                    conv_meta.pending_suggested_alias
+                    if (conv_meta is not None and not has_image)
+                    else None
+                )
+            )
             tool_ctx = ToolExecutionContext(
                 conn=conn,
                 user_id=req.user_id,
@@ -337,6 +372,9 @@ class SafePayOrchestrator:
                 pending_alias_store=self.pending_alias_store,
                 ocr_service=self.ocr_service,
                 resolved_by_clarify_contact_id=resolved_clarify_cid,
+                has_transfer_intent_context=has_transfer_intent_ctx,
+                pending_suggested_alias=pending_suggested_alias,
+                gatekeeper_hook=self.gatekeeper_hook,
             )
 
             return {
@@ -452,6 +490,65 @@ class SafePayOrchestrator:
                     # Người dùng gửi lệnh khác -> bỏ pending cũ và xử lý lệnh mới bình thường
                     self.pending_alias_store.pop(req.user_id)
 
+            # (A2) Xác nhận nhanh cho câu rút gọn ('Nam 100k') hoặc gợi ý sai dấu ('Năm 100k' -> 'thằng Nam')
+            if (
+                not has_image
+                and req.clarify_choice is None
+                and conv_meta is not None
+                and conv_meta.pending_confirm_transfer
+            ):
+                if is_affirmative_reply(req.message):
+                    if conv_meta.resolved_contact_id and conv_meta.pending_confirm_amount:
+                        confirm_note = (
+                            conv_meta.messages[-2]["text"]
+                            if len(conv_meta.messages) >= 2
+                            else masked_text
+                        )
+                        resp = create_draft_transfer(
+                            conn,
+                            intent_id=intent_str,
+                            sender_id=req.user_id,
+                            amount=conv_meta.pending_confirm_amount,
+                            source_type="CHAT_CONTACT",
+                            bank_code=conv_meta.pending_bank_code or "MB",
+                            contact_id=conv_meta.resolved_contact_id,
+                            note=confirm_note,
+                            suggested_alias=None,
+                            proxy=self.privacy_guard.proxy,
+                            session_id=session_id,
+                            gatekeeper_hook=self.gatekeeper_hook,
+                            masked_message=confirm_note,
+                            tool_name="create_draft_transfer",
+                            matched_contact_count=1,
+                        )
+                        tool_ctx.draft_response = resp
+                        tool_ctx.last_contact_id = conv_meta.resolved_contact_id
+                        tool_ctx.last_matched_count = 1
+                        return {"short_circuit": False, "final_response": None, "tool_ctx": tool_ctx}
+                    if conv_meta.resolved_contact_id:
+                        summary = _lookup_zero_pii_contact_summary(conn, req.user_id, conv_meta.resolved_contact_id)
+                        if summary is not None:
+                            alias_safe, c_bank, c_masked = summary
+                            clarify_hint = (
+                                f'[CLARIFY_SELECTED_CONTACT: contact_id="{conv_meta.resolved_contact_id}", '
+                                f'alias="{alias_safe}", bank_code="{c_bank}", masked_acct="{c_masked}"]'
+                            )
+                        selected_contact_id = conv_meta.resolved_contact_id
+                        tool_ctx.resolved_by_clarify_contact_id = conv_meta.resolved_contact_id
+                elif is_negative_reply(req.message):
+                    return {
+                        "short_circuit": True,
+                        "final_response": ChatResponse(
+                            reply_text="Đã hủy yêu cầu nhé. Bạn cần mình hỗ trợ gì thêm không ạ?",
+                            decision="CLARIFY",
+                            risk_score=0.0,
+                            xai_reasons=[],
+                            draft=None,
+                            clarify_options=None,
+                            new_balance=None,
+                        ),
+                    }
+
             # (B) Xử lý phản hồi clarify_choice từ lượt CLARIFY trước (xác định 100% khi đủ thông tin)
             if prior_ctx is not None and req.clarify_choice is not None:
                 resolved_amount = (
@@ -478,6 +575,14 @@ class SafePayOrchestrator:
                         suggested_alias=suggested_alias,
                         proxy=self.privacy_guard.proxy,
                         session_id=session_id,
+                        gatekeeper_hook=self.gatekeeper_hook,
+                        masked_message=prior_ctx.masked_message,
+                        tool_name=(
+                            "parse_receipt_image"
+                            if prior_ctx.source_type == "OCR_RECEIPT"
+                            else "create_draft_transfer"
+                        ),
+                        matched_contact_count=1 if resolved_cid is not None else 0,
                     )
                     tool_ctx.draft_response = resp
                     tool_ctx.last_contact_id = resolved_cid
@@ -498,6 +603,14 @@ class SafePayOrchestrator:
                             suggested_alias=prior_ctx.suggested_alias,
                             proxy=self.privacy_guard.proxy,
                             session_id=session_id,
+                            gatekeeper_hook=self.gatekeeper_hook,
+                            masked_message=prior_ctx.masked_message,
+                            tool_name=(
+                                "parse_receipt_image"
+                                if prior_ctx.source_type == "OCR_RECEIPT"
+                                else "create_draft_transfer"
+                            ),
+                            matched_contact_count=1,
                         )
                         tool_ctx.draft_response = resp
                         tool_ctx.last_contact_id = matches[0]["contact_id"]
@@ -766,35 +879,13 @@ class SafePayOrchestrator:
                 if tool_ctx.xai_reasons:
                     merged_xai = list(dict.fromkeys([*hard_resp.xai_reasons, *tool_ctx.xai_reasons]))
                     hard_resp = hard_resp.model_copy(update={"xai_reasons": merged_xai})
-
-                draft = hard_resp.draft
-                gk_res = None
-                if draft is not None and self.gatekeeper_hook.is_loaded:
-                    gk_res = self.gatekeeper_hook.evaluate(
-                        conn,
-                        user_id=tool_ctx.user_id,
-                        masked_message=tool_ctx.masked_user_message,
-                        tool_name=tool_ctx.last_tool_name,
-                        note=draft.note,
-                        source_type=draft.source_type,
-                        amount=draft.amount,
-                        contact_id=tool_ctx.last_contact_id,
-                        matched_contact_count=tool_ctx.last_matched_count,
-                    )
-
-                blocked_by_bl = any(
-                    "BLACKLIST_HARD_VETO" in r for r in hard_resp.xai_reasons
-                )
-                is_ocr = (draft is not None and draft.source_type == "OCR_RECEIPT") or (
-                    tool_ctx.has_image or tool_ctx.ocr_used
-                )
-                final_resp = merge_guardrail_and_gatekeeper(
-                    hard_resp,
-                    gk_res,
-                    is_ocr=is_ocr,
-                    blocked_by_blacklist=blocked_by_bl,
-                )
-                return {"final_response": final_resp}
+                    if hard_resp.draft is not None:
+                        with transaction(conn):
+                            conn.execute(
+                                "UPDATE draft_transactions SET xai_reasons = ? WHERE tx_id = ?",
+                                (json.dumps(merged_xai, ensure_ascii=False), hard_resp.draft.tx_id),
+                            )
+                return {"final_response": hard_resp}
 
             # Trường hợp LLM gọi xong upsert_contact_alias (lưu trực tiếp) hoặc chỉ trả lời text
             raw_llm_text = (state.get("llm_final_text") or "").strip()
@@ -834,8 +925,17 @@ class SafePayOrchestrator:
                     ),
                 }
 
-            # Nếu LLM tự hỏi lại khi lookup_contact trả >= 2 người trùng tên -> gắn ClarifyOptions chuẩn OpenAPI
-            if len(tool_ctx.last_lookup_matches) >= 2:
+            # Nếu LLM tự hỏi lại khi lookup_contact trả >= 2 người trùng tên (hoặc >= 2 gợi ý sai dấu) -> gắn ClarifyOptions chuẩn OpenAPI
+            ambiguous_candidates = (
+                tool_ctx.last_lookup_matches
+                if len(tool_ctx.last_lookup_matches) >= 2
+                else (
+                    tool_ctx.last_fuzzy_matches
+                    if len(tool_ctx.last_lookup_matches) == 0 and len(tool_ctx.last_fuzzy_matches) >= 2
+                    else []
+                )
+            )
+            if ambiguous_candidates:
                 cur_res = parse_currency(_strip_non_money_counts(tool_ctx.masked_user_message))
                 parsed_amt = cur_res.amount if cur_res.status == "OK" else None
                 is_ocr = tool_ctx.has_image or tool_ctx.ocr_used
@@ -859,7 +959,7 @@ class SafePayOrchestrator:
                         label=f"{m['alias']} — {m['bank_code']} {m['masked_acct']}",
                         contact_id=m["contact_id"],
                     )
-                    for m in tool_ctx.last_lookup_matches
+                    for m in ambiguous_candidates
                 ]
                 merged_xai = list(
                     dict.fromkeys(
@@ -960,13 +1060,29 @@ class SafePayOrchestrator:
                     pending_suggested_alias: str | None = None
                     resolved_contact_id: str | None = None
                     pending_session_id: str | None = None
+                    pending_confirm_transfer = False
+                    pending_confirm_amount: int | None = None
 
                     if (
                         final_response.decision == "CLARIFY"
                         and final_response.clarify_options is None
                         and not has_image
                     ):
-                        if selected_cid is not None:
+                        if tool_ctx is not None and tool_ctx.pending_confirm_transfer and tool_ctx.last_contact_id:
+                            pending_confirm_transfer = True
+                            pending_confirm_amount = tool_ctx.pending_confirm_amount
+                            resolved_contact_id = tool_ctx.last_contact_id
+                            pending_bank_code = _extract_bank_code(masked_message, default="MB")
+                        elif tool_ctx is not None and len(tool_ctx.last_lookup_matches) == 0 and len(tool_ctx.last_fuzzy_matches) == 1:
+                            fm = tool_ctx.last_fuzzy_matches[0]
+                            cur_res_fm = parse_currency(_strip_non_money_counts(masked_message))
+                            pending_confirm_transfer = True
+                            pending_confirm_amount = (
+                                cur_res_fm.amount if cur_res_fm.status == "OK" else None
+                            )
+                            resolved_contact_id = fm["contact_id"]
+                            pending_bank_code = fm["bank_code"]
+                        elif selected_cid is not None:
                             awaiting_amount = True
                             resolved_contact_id = selected_cid
                             pending_bank_code = _extract_bank_code(masked_message, default="MB")
@@ -979,7 +1095,10 @@ class SafePayOrchestrator:
                                     tool_ctx.last_lookup_query or _extract_recipient_query(masked_message)
                                 )
                                 pending_bank_code = m["bank_code"]
-                            elif acct_token is not None and _TRANSFER_INTENT_RE.search(masked_message):
+                            elif acct_token is not None and (
+                                _TRANSFER_INTENT_RE.search(masked_message)
+                                or _extract_recipient_query(masked_message) is not None
+                            ):
                                 awaiting_amount = True
                                 pending_acct_token = acct_token
                                 pending_bank_code = _extract_bank_code(masked_message, default="MB")
@@ -1000,6 +1119,8 @@ class SafePayOrchestrator:
                         pending_suggested_alias=pending_suggested_alias,
                         resolved_contact_id=resolved_contact_id,
                         pending_session_id=pending_session_id,
+                        pending_confirm_transfer=pending_confirm_transfer,
+                        pending_confirm_amount=pending_confirm_amount,
                     )
 
             return {"final_response": final_response}

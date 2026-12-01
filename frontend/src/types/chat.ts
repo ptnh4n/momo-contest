@@ -74,6 +74,8 @@ export const WALLET_SOURCES: WalletSourceMeta[] = [
   },
 ];
 
+export type DeliveryStatus = "sending" | "sent" | "failed";
+
 export type ChatItem =
   | {
       id: string;
@@ -81,6 +83,7 @@ export type ChatItem =
       text: string;
       receiptName?: string | null;
       timestamp: string;
+      deliveryStatus?: DeliveryStatus;
     }
   | {
       id: string;
@@ -89,6 +92,7 @@ export type ChatItem =
       decision: DecisionType;
       riskScore: number;
       xaiReasons: string[];
+      gatekeeperLatencyMs?: number | null;
       walletSource: WalletSourceId;
       timestamp: string;
     }
@@ -99,6 +103,7 @@ export type ChatItem =
       decision?: DecisionType;
       riskScore?: number;
       xaiReasons?: string[];
+      gatekeeperLatencyMs?: number | null;
       options?: ClarifyOption[];
       timestamp: string;
     };

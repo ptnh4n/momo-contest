@@ -23,15 +23,17 @@ export interface WalletCard3DProps {
   onWalletChange: (id: WalletSourceId) => void;
   auraState?: ShieldAuraState;
   isLoading?: boolean;
+  reducedEffects?: boolean;
   className?: string;
 }
 
-export function WalletCard3D({
+export const WalletCard3D = React.memo(function WalletCard3D({
   balance,
   activeWallet,
   onWalletChange,
   auraState = "idle",
   isLoading = false,
+  reducedEffects = false,
   className,
 }: WalletCard3DProps) {
   const [hideBalance, setHideBalance] = React.useState(false);
@@ -54,6 +56,7 @@ export function WalletCard3D({
     WALLET_SOURCES.find((w) => w.id === activeWallet) ?? WALLET_SOURCES[0];
 
   const handleMouseMove = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (reducedEffects) return;
     const el = cardRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
@@ -63,6 +66,7 @@ export function WalletCard3D({
   };
 
   const handleMouseLeave = () => {
+    if (reducedEffects) return;
     mouseX.set(0.5);
     mouseY.set(0.5);
   };
@@ -81,12 +85,16 @@ export function WalletCard3D({
       <div className="[perspective:1100px]">
         <motion.div
           ref={cardRef}
-          onMouseMove={handleMouseMove}
-          onMouseLeave={handleMouseLeave}
+          onMouseMove={reducedEffects ? undefined : handleMouseMove}
+          onMouseLeave={reducedEffects ? undefined : handleMouseLeave}
           style={{
-            rotateX,
-            rotateY,
-            transformStyle: "preserve-3d",
+            ...(reducedEffects
+              ? {}
+              : {
+                  rotateX,
+                  rotateY,
+                  transformStyle: "preserve-3d",
+                }),
             background: `linear-gradient(135deg, ${currentWallet.accentFrom}cc 0%, ${currentWallet.accentTo}b8 55%, rgba(15, 23, 42, 0.94) 100%)`,
             boxShadow: `inset 0 2px 6px rgba(255,255,255,0.45), inset 0 -10px 22px rgba(0,0,0,0.45), 0 22px 44px -10px ${currentWallet.glowColor}`,
           }}
@@ -95,11 +103,13 @@ export function WalletCard3D({
           className="relative overflow-hidden rounded-[26px] border border-white/25 p-5 text-white select-none"
         >
           {/* Holographic specular sheen */}
-          <motion.div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0"
-            style={{ background: sheenGradient }}
-          />
+          {!reducedEffects && (
+            <motion.div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0"
+              style={{ background: sheenGradient }}
+            />
+          )}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 shield-hex-grid opacity-55"
@@ -215,4 +225,4 @@ export function WalletCard3D({
       </div>
     </div>
   );
-}
+});

@@ -71,10 +71,15 @@ export function ShieldOrbFallback({
     >
       <div
         className={cn(
-          "absolute inset-1 rounded-full border border-dashed animate-spin",
+          "absolute inset-1 rounded-full border border-dashed",
+          (boost || state === "scanning") && "animate-spin",
           palette.ring
         )}
-        style={{ animationDuration: boost || state === "scanning" ? "4s" : "12s" }}
+        style={
+          boost || state === "scanning"
+            ? { animationDuration: "4s" }
+            : undefined
+        }
       />
       <div
         className={cn(

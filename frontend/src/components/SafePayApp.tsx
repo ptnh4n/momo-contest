@@ -46,6 +46,7 @@ import type {
 const MAX_RECEIPT_BYTES = 5 * 1024 * 1024;
 const STORAGE_SESSIONS_KEY = "safepay_chat_sessions_v1";
 const STORAGE_ACTIVE_KEY = "safepay_active_session_v1";
+const STORAGE_REDUCED_EFFECTS_KEY = "safepay.reducedEffects.v1";
 
 const DEFAULT_SESSION: ChatSession = {
   id: "session-default",
@@ -81,13 +82,18 @@ export function SafePayApp() {
   const [auraState, setAuraState] = React.useState<ShieldAuraState>("idle");
   const [shieldBoost, setShieldBoost] = React.useState(false);
 
-  const [inputValue, setInputValue] = React.useState("");
+  const [composerPreset, setComposerPreset] = React.useState({
+    key: 0,
+    text: "",
+  });
+  const [reducedEffects, setReducedEffects] = React.useState(true);
   const [receipt, setReceipt] = React.useState<File | null>(null);
 
   const [walletState, setWalletState] = React.useState<WalletStateResponse | null>(null);
   const [isLoadingBalance, setIsLoadingBalance] = React.useState(true);
   const [backendReachable, setBackendReachable] = React.useState<boolean | null>(null);
   const [gatekeeperLoaded, setGatekeeperLoaded] = React.useState(false);
+  const [lastGatekeeperLatencyMs, setLastGatekeeperLatencyMs] = React.useState<number | null>(null);
   const [isDemoOfflineMode, setIsDemoOfflineMode] = React.useState(false);
 
   const [isSending, setIsSending] = React.useState(false);
@@ -127,16 +133,37 @@ export function SafePayApp() {
     Promise.resolve().then(() => {
       if (!active) return;
       try {
+        const rawReducedEffects = window.localStorage.getItem(
+          STORAGE_REDUCED_EFFECTS_KEY
+        );
+        if (rawReducedEffects !== null) {
+          setReducedEffects(rawReducedEffects === "true");
+        }
         const rawSessions = window.localStorage.getItem(STORAGE_SESSIONS_KEY);
         const rawActive = window.localStorage.getItem(STORAGE_ACTIVE_KEY);
         if (rawSessions) {
           const parsed = JSON.parse(rawSessions) as ChatSession[];
           if (Array.isArray(parsed) && parsed.length > 0) {
-            setSessions(parsed);
-            if (rawActive && parsed.some((s) => s.id === rawActive)) {
+            const normalized: ChatSession[] = parsed.map((session) => ({
+              ...session,
+              items: session.items.map((item, idx) => {
+                if (item.kind !== "user" || item.deliveryStatus !== "sending") {
+                  return item;
+                }
+                const hasReplyAfter = session.items
+                  .slice(idx + 1)
+                  .some((next) => next.kind !== "user");
+                return {
+                  ...item,
+                  deliveryStatus: hasReplyAfter ? "sent" : "failed",
+                };
+              }),
+            }));
+            setSessions(normalized);
+            if (rawActive && normalized.some((s) => s.id === rawActive)) {
               setActiveSessionId(rawActive);
             } else {
-              setActiveSessionId(parsed[0].id);
+              setActiveSessionId(normalized[0].id);
             }
           }
         } else {
@@ -228,7 +255,7 @@ export function SafePayApp() {
     setSessions((prev) => [newSession, ...prev]);
     setActiveSessionId(newId);
     setAuraState("idle");
-    setInputValue("");
+    setComposerPreset((prev) => ({ key: prev.key + 1, text: "" }));
     setReceipt(null);
     pending.current = null;
   };
@@ -268,7 +295,8 @@ export function SafePayApp() {
   const handleSend = async (
     rawText: string,
     file?: File,
-    option?: ClarifyOption
+    option?: ClarifyOption,
+    retryIntentId?: string
   ) => {
     const message = rawText.trim();
     if (!message || isBusy || operation.current) return;
@@ -283,33 +311,84 @@ export function SafePayApp() {
 
     const attempt = pending.current;
     const intentId =
-      attempt &&
+      retryIntentId ??
+      (attempt &&
       attempt.message === message &&
       attempt.file === file &&
       attempt.option === option &&
       attempt.clarifyId === currentClarifyId
         ? attempt.intentId
-        : crypto.randomUUID();
+        : crypto.randomUUID());
+
+    const effectiveFile =
+      file ?? (retryIntentId && attempt?.intentId === retryIntentId ? attempt.file : undefined);
+    const effectiveOption =
+      option ?? (retryIntentId && attempt?.intentId === retryIntentId ? attempt.option : undefined);
+    const effectiveClarifyId =
+      retryIntentId && attempt?.intentId === retryIntentId
+        ? attempt.clarifyId
+        : currentClarifyId;
 
     pending.current = {
       message,
-      file,
-      option,
-      clarifyId: currentClarifyId,
+      file: effectiveFile,
+      option: effectiveOption,
+      clarifyId: effectiveClarifyId,
       intentId,
     };
 
+    const sentAtIso = new Date().toISOString();
+    const userItemId = `user-${intentId}`;
+
+    // Clear input immediately and render user bubble optimistically on Enter/click
+    if (!option && !retryIntentId) {
+      setComposerPreset((prev) => ({ key: prev.key + 1, text: "" }));
+    }
+    if (file) setReceipt(null);
+
+    updateSession(targetSessionId, (prev) => {
+      const hasExistingUser = prev.items.some((item) => item.id === userItemId);
+      const nextItems: ChatItem[] = hasExistingUser
+        ? prev.items.map((item) =>
+            item.id === userItemId && item.kind === "user"
+              ? { ...item, deliveryStatus: "sending", timestamp: sentAtIso }
+              : item
+          )
+        : [
+            ...prev.items,
+            {
+              id: userItemId,
+              kind: "user",
+              text: message,
+              receiptName: effectiveFile?.name ?? null,
+              timestamp: sentAtIso,
+              deliveryStatus: "sending",
+            },
+          ];
+
+      const isFirstTurn = prev.items.length === 0;
+      return {
+        ...prev,
+        title: isFirstTurn ? makeSessionTitle(message) : prev.title,
+        createdAt: prev.createdAt || sentAtIso,
+        updatedAt: sentAtIso,
+        items: nextItems,
+      };
+    });
+
     try {
-      const imageBase64 = file ? await readReceipt(file) : undefined;
+      const imageBase64 = effectiveFile
+        ? await readReceipt(effectiveFile)
+        : undefined;
       const chatArgs = {
         imageBase64,
         conversationId: targetSessionId,
         clarifyChoice:
-          option && currentClarifyId
+          effectiveOption && effectiveClarifyId
             ? {
-                ref_intent_id: currentClarifyId,
-                contact_id: option.contact_id ?? undefined,
-                amount: option.amount ?? undefined,
+                ref_intent_id: effectiveClarifyId,
+                contact_id: effectiveOption.contact_id ?? undefined,
+                amount: effectiveOption.amount ?? undefined,
               }
             : undefined,
       };
@@ -317,6 +396,10 @@ export function SafePayApp() {
       const res: ChatApiResponse = isDemoOfflineMode
         ? await sendSandboxChatMessage(message, intentId, chatArgs)
         : await sendChatMessage(message, intentId, chatArgs);
+
+      if (!isDemoOfflineMode && typeof res.gatekeeper_latency_ms === "number") {
+        setLastGatekeeperLatencyMs(res.gatekeeper_latency_ms);
+      }
 
       pending.current = null;
       const nowIso = new Date().toISOString();
@@ -332,16 +415,26 @@ export function SafePayApp() {
       }
 
       updateSession(targetSessionId, (prev) => {
-        const nextItems: ChatItem[] = [
-          ...prev.items,
-          {
-            id: `user-${intentId}`,
-            kind: "user",
-            text: message,
-            receiptName: file?.name ?? null,
-            timestamp: nowIso,
-          },
-        ];
+        const hasExistingUser = prev.items.some((item) => item.id === userItemId);
+        const baseItems: ChatItem[] = hasExistingUser
+          ? prev.items.map((item) =>
+              item.id === userItemId && item.kind === "user"
+                ? { ...item, deliveryStatus: "sent" }
+                : item
+            )
+          : [
+              ...prev.items,
+              {
+                id: userItemId,
+                kind: "user",
+                text: message,
+                receiptName: effectiveFile?.name ?? null,
+                timestamp: nowIso,
+                deliveryStatus: "sent",
+              },
+            ];
+
+        const nextItems: ChatItem[] = [...baseItems];
 
         if (res.draft) {
           nextItems.push({
@@ -351,6 +444,7 @@ export function SafePayApp() {
             decision: res.decision,
             riskScore: res.risk_score,
             xaiReasons: res.xai_reasons ?? [],
+            gatekeeperLatencyMs: res.gatekeeper_latency_ms ?? null,
             walletSource: activeWallet,
             timestamp: nowIso,
           });
@@ -361,6 +455,7 @@ export function SafePayApp() {
             decision: "CLARIFY",
             riskScore: res.risk_score,
             xaiReasons: res.xai_reasons ?? [],
+            gatekeeperLatencyMs: res.gatekeeper_latency_ms ?? null,
             text:
               res.reply_text?.trim() ||
               (res.clarify_options?.kind === "CONTACT"
@@ -378,6 +473,7 @@ export function SafePayApp() {
             decision: "BLOCK_ANOMALY",
             riskScore: res.risk_score,
             xaiReasons: res.xai_reasons ?? [],
+            gatekeeperLatencyMs: res.gatekeeper_latency_ms ?? null,
             text:
               res.reply_text ||
               "Lá chắn AI đã chặn giao dịch này do phát hiện dấu hiệu rủi ro cao.",
@@ -390,16 +486,14 @@ export function SafePayApp() {
             decision: res.decision,
             riskScore: res.risk_score,
             xaiReasons: res.xai_reasons ?? [],
+            gatekeeperLatencyMs: res.gatekeeper_latency_ms ?? null,
             text: res.reply_text,
             timestamp: nowIso,
           });
         }
 
-        const isFirstTurn = prev.items.length === 0;
         return {
           ...prev,
-          title: isFirstTurn ? makeSessionTitle(message) : prev.title,
-          createdAt: prev.createdAt || nowIso,
           updatedAt: nowIso,
           items: nextItems,
           clarifyId: res.clarify_options?.options.length ? intentId : null,
@@ -419,11 +513,16 @@ export function SafePayApp() {
         window.setTimeout(() => setShieldBoost(false), 1600);
         void loadWalletAndHealth(isDemoOfflineMode);
       }
-
-      if (!option) setInputValue("");
-      if (file) setReceipt(null);
     } catch (err) {
       setAuraState("idle");
+      updateSession(targetSessionId, (prev) => ({
+        ...prev,
+        items: prev.items.map((item) =>
+          item.id === userItemId && item.kind === "user"
+            ? { ...item, deliveryStatus: "failed" }
+            : item
+        ),
+      }));
       toast.error(
         err instanceof Error ? err.message : "Không thể gửi yêu cầu"
       );
@@ -431,6 +530,11 @@ export function SafePayApp() {
       operation.current = false;
       setIsSending(false);
     }
+  };
+
+  const handleRetryMessage = (userItemId: string, text: string) => {
+    const retryIntentId = userItemId.replace(/^user-/, "");
+    void handleSend(text, undefined, undefined, retryIntentId);
   };
 
   const handleReceiptSelection = (
@@ -508,6 +612,40 @@ export function SafePayApp() {
     }
   };
 
+  const handleClearReceipt = React.useCallback(() => setReceipt(null), []);
+  const handleRetryBackend = React.useCallback(
+    () => void loadWalletAndHealth(false),
+    [loadWalletAndHealth]
+  );
+  const handleOpenAccount = React.useCallback(
+    () => setAccountModalOpen(true),
+    []
+  );
+  const handleOpenMobileSidebar = React.useCallback(
+    () => setMobileSidebarOpen(true),
+    []
+  );
+  const handleViewAllTransactions = React.useCallback(
+    () => setActiveTab("transactions"),
+    []
+  );
+  const handleToggleRightVault = React.useCallback(() => {
+    if (window.innerWidth >= 1280) {
+      setShowRightVault((prev) => !prev);
+    } else {
+      setMobileVaultOpen((prev) => !prev);
+    }
+  }, []);
+
+  const handleToggleReducedEffects = React.useCallback((enabled: boolean) => {
+    setReducedEffects(enabled);
+    try {
+      window.localStorage.setItem(STORAGE_REDUCED_EFFECTS_KEY, String(enabled));
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
   const handleResetDemo = async () => {
     if (isBusy || operation.current) return;
     operation.current = true;
@@ -529,11 +667,12 @@ export function SafePayApp() {
       };
       setSessions([freshSession]);
       setActiveSessionId(freshSession.id);
-      setInputValue("");
+      setComposerPreset((prev) => ({ key: prev.key + 1, text: "" }));
       setReceipt(null);
       setActiveDraft(null);
       setPinModalOpen(false);
       setAuraState("idle");
+      setLastGatekeeperLatencyMs(null);
       await loadWalletAndHealth(isDemoOfflineMode);
       toast.success(`Đã reset tài khoản Demo (${formatVnd(res.balance)})`);
     } catch (err) {
@@ -546,19 +685,34 @@ export function SafePayApp() {
     }
   };
 
-  const handleToggleOfflineMode = (enabled: boolean) => {
+  const handleToggleOfflineMode = React.useCallback((enabled: boolean) => {
     setIsDemoOfflineMode(enabled);
+    if (enabled) {
+      setLastGatekeeperLatencyMs(null);
+    }
     toast.info(
       enabled
         ? "Đã chuyển sang Chế độ Mô phỏng Demo (Sandbox nội bộ)."
         : "Đã chuyển sang kết nối Live Backend."
     );
-  };
+  }, []);
+
+  const handleEnableDemoOffline = React.useCallback(
+    () => handleToggleOfflineMode(true),
+    [handleToggleOfflineMode]
+  );
+  const handleDisableDemoOffline = React.useCallback(
+    () => handleToggleOfflineMode(false),
+    [handleToggleOfflineMode]
+  );
 
   const handleQuickTransferContact = (contact: ContactView) => {
     const alias = contact.aliases[0] ?? contact.full_name;
     setActiveTab("chat");
-    setInputValue(`Chuyển 200k cho ${alias}`);
+    setComposerPreset((prev) => ({
+      key: prev.key + 1,
+      text: `Chuyển 200k cho ${alias}`,
+    }));
   };
 
   const handleRunSecurityTest = (prompt: string) => {
@@ -574,16 +728,6 @@ export function SafePayApp() {
 
   return (
     <div className="obsidian-canvas relative flex h-[100dvh] w-full overflow-hidden">
-      {/* Subtle ambient volumetric aurora */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 overflow-hidden"
-      >
-        <div className="aurora-blob-1 absolute -left-28 -top-28 size-[420px] rounded-full bg-[#D82D8B]/12 blur-[120px]" />
-        <div className="aurora-blob-2 absolute -right-28 top-1/4 size-[460px] rounded-full bg-[#A50064]/14 blur-[130px]" />
-        <div className="aurora-blob-3 absolute bottom-[-160px] left-1/3 size-[420px] rounded-full bg-pink-400/[0.07] blur-[130px]" />
-      </div>
-
       {/* Seamless 3-Column Web Workspace */}
       <div className="relative z-10 flex h-full min-h-0 w-full">
         {/* Left Navigation & History Rail (Desktop) */}
@@ -596,7 +740,7 @@ export function SafePayApp() {
             onSelectSession={handleSelectSession}
             onNewChat={handleNewChat}
             onDeleteSession={handleDeleteSession}
-            onOpenAccount={() => setAccountModalOpen(true)}
+            onOpenAccount={handleOpenAccount}
             contactsCount={contacts.length}
             transactionsCount={recentTransactions.length}
             auraState={auraState}
@@ -614,13 +758,14 @@ export function SafePayApp() {
               activeWallet={activeWallet}
               auraState={auraState}
               shieldBoost={shieldBoost}
+              reducedEffects={reducedEffects}
               onConfirmHoverChange={setShieldBoost}
-              inputValue={inputValue}
-              onInputChange={setInputValue}
+              composerPreset={composerPreset}
               receipt={receipt}
               onReceiptSelect={handleReceiptSelection}
-              onClearReceipt={() => setReceipt(null)}
+              onClearReceipt={handleClearReceipt}
               onSend={(text, file, opt) => void handleSend(text, file, opt)}
+              onRetryMessage={handleRetryMessage}
               onOpenConfirm={handleOpenConfirm}
               onCancelDraft={(d) => void handleCancelDraft(d)}
               onResetDemo={() => void handleResetDemo()}
@@ -630,16 +775,11 @@ export function SafePayApp() {
               cancellingTxId={cancellingTxId}
               backendReachable={backendReachable}
               isDemoOfflineMode={isDemoOfflineMode}
-              onRetryBackend={() => void loadWalletAndHealth(false)}
-              onEnableDemoOffline={() => handleToggleOfflineMode(true)}
-              onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
-              onToggleRightVault={() => {
-                if (window.innerWidth >= 1280) {
-                  setShowRightVault((prev) => !prev);
-                } else {
-                  setMobileVaultOpen((prev) => !prev);
-                }
-              }}
+              onRetryBackend={handleRetryBackend}
+              onEnableDemoOffline={handleEnableDemoOffline}
+              onDisableDemoOffline={handleDisableDemoOffline}
+              onOpenMobileSidebar={handleOpenMobileSidebar}
+              onToggleRightVault={handleToggleRightVault}
               showRightVault={showRightVault}
             />
           )}
@@ -648,7 +788,7 @@ export function SafePayApp() {
             <ContactsView
               contacts={contacts}
               onQuickTransfer={handleQuickTransferContact}
-              onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+              onOpenMobileSidebar={handleOpenMobileSidebar}
             />
           )}
 
@@ -662,7 +802,7 @@ export function SafePayApp() {
               auraState={auraState}
               onResetDemo={() => void handleResetDemo()}
               isResetting={isResetting}
-              onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+              onOpenMobileSidebar={handleOpenMobileSidebar}
             />
           )}
 
@@ -670,16 +810,17 @@ export function SafePayApp() {
             <TransactionsView
               transactions={recentTransactions}
               dailyTransferred={dailyTransferred}
-              onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+              onOpenMobileSidebar={handleOpenMobileSidebar}
             />
           )}
 
           {activeTab === "security" && (
             <SecurityShieldView
               auraState={auraState}
+              reducedEffects={reducedEffects}
               onPreviewAura={setAuraState}
               onRunSecurityTest={handleRunSecurityTest}
-              onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+              onOpenMobileSidebar={handleOpenMobileSidebar}
             />
           )}
         </div>
@@ -696,8 +837,10 @@ export function SafePayApp() {
               onWalletChange={setActiveWallet}
               auraState={auraState}
               gatekeeperLoaded={gatekeeperLoaded}
+              lastGatekeeperLatencyMs={lastGatekeeperLatencyMs}
               isLoading={isLoadingBalance}
-              onViewAllTransactions={() => setActiveTab("transactions")}
+              reducedEffects={reducedEffects}
+              onViewAllTransactions={handleViewAllTransactions}
             />
           </div>
         )}
@@ -771,6 +914,7 @@ export function SafePayApp() {
                 auraState={auraState}
                 gatekeeperLoaded={gatekeeperLoaded}
                 isLoading={isLoadingBalance}
+                reducedEffects={reducedEffects}
                 onViewAllTransactions={() => {
                   setActiveTab("transactions");
                   setMobileVaultOpen(false);
@@ -786,6 +930,7 @@ export function SafePayApp() {
         open={pinModalOpen}
         onOpenChange={setPinModalOpen}
         draft={activeDraft}
+        contacts={contacts}
         onConfirmSuccess={handleConfirmSuccess}
         onConfirmExecute={
           isDemoOfflineMode
@@ -803,6 +948,8 @@ export function SafePayApp() {
         autoApproveLimit={autoApproveLimit}
         isDemoOfflineMode={isDemoOfflineMode}
         onToggleDemoOfflineMode={handleToggleOfflineMode}
+        reducedEffects={reducedEffects}
+        onToggleReducedEffects={handleToggleReducedEffects}
         backendReachable={backendReachable}
         onResetDemo={handleResetDemo}
         isResetting={isResetting}

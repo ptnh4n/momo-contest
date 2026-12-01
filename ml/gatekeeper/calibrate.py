@@ -13,9 +13,6 @@ from collections import defaultdict
 from typing import Any
 
 import numpy as np
-from scipy.optimize import minimize_scalar
-from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, roc_auc_score
-from sklearn.model_selection import StratifiedGroupKFold
 
 LABELS: tuple[str, ...] = ("PASS_AUTO", "REQUIRE_HITL", "CLARIFY", "BLOCK_ANOMALY")
 PASS_ID = 0
@@ -50,6 +47,8 @@ def softmax_np(logits: np.ndarray, temperature: float = 1.0) -> np.ndarray:
 
 def fit_temperature(logits: np.ndarray, labels: np.ndarray) -> float:
     """Tìm temperature T in [0.1, 10.0] tối thiểu hóa NLL trên tập Val."""
+    from scipy.optimize import minimize_scalar
+
     logits_f64 = np.asarray(logits, dtype=np.float64)
     y = np.asarray(labels, dtype=np.int64)
     idx = np.arange(len(y))
@@ -143,6 +142,8 @@ def compute_security_metrics(
     records: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Tính đầy đủ các chỉ số phân loại, FPR, Recall nhóm Stealth & từng sub_group."""
+    from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, roc_auc_score
+
     y_true = np.asarray(true_ids, dtype=np.int64)
     y_pred = np.asarray(pred_ids, dtype=np.int64)
     p = np.asarray(probs, dtype=np.float64)
@@ -257,6 +258,8 @@ def _grid_search_thresholds(
     max_fpr_non_block: float,
     max_fpr_pass: float,
 ) -> tuple[dict[str, Any], dict[str, Any], bool]:
+    from sklearn.metrics import f1_score
+
     probs = softmax_np(logits, temperature=temperature)
     risks = np.asarray(risk_scores, dtype=np.float64).reshape(-1)
     y_true = np.asarray(true_ids, dtype=np.int64)
@@ -368,6 +371,8 @@ def tune_thresholds(
     Hiệu chỉnh Temperature Scaling + tìm ngưỡng định tuyến bảo thủ trên Val,
     kèm kiểm tra chéo 5-fold theo group_id (OOF stability check).
     """
+    from sklearn.model_selection import StratifiedGroupKFold
+
     y_true = np.asarray(true_ids, dtype=np.int64)
     risks = np.asarray(risk_scores, dtype=np.float64).reshape(-1)
     temp = fit_temperature(logits, y_true)

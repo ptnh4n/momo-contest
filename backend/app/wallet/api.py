@@ -24,6 +24,7 @@ from fastapi.responses import JSONResponse
 from app.db.connection import get_conn, get_db_path, init_db
 from app.db.seed import DEMO_USER_ID, seed_demo
 from app.orchestrator.config import OrchestratorConfig, load_backend_env
+from app.orchestrator.gatekeeper_hook import GatekeeperHook, build_default_gatekeeper_hook
 from app.orchestrator.graph import SafePayOrchestrator
 from app.orchestrator.ocr import OcrReceiptService
 from app.orchestrator.privacy_guard import PrivacyGuard
@@ -57,11 +58,11 @@ _LOCAL_SPLIT = re.compile(
 )
 
 
-def _read_local_split(req: ChatRequest, ocr: OcrReceiptService) -> ChatRequest:
+def _read_local_split(req: ChatRequest, ocr: OcrReceiptService) -> tuple[ChatRequest, str | None]:
     """Use local OCR for the explicit sandbox split command when Gemini is inactive."""
     match = _LOCAL_SPLIT.fullmatch(req.message.strip())
     if match is None or not req.image_base64 or req.clarify_choice is not None:
-        return req
+        return req, None
     if len(req.image_base64) > 7 * 1024 * 1024:
         raise WalletError(422, "VALIDATION_ERROR", "Ảnh hóa đơn vượt quá giới hạn 5 MB.")
     try:
@@ -80,10 +81,12 @@ def _read_local_split(req: ChatRequest, ocr: OcrReceiptService) -> ChatRequest:
             "Cần một tổng tiền đọc được từ ảnh và chia hết cho số người.",
         )
 
-    return req.model_copy(update={
+    updated_req = req.model_copy(update={
         "message": f"Chuyển cho {match[2].strip()}",
         "clarify_choice": ClarifyChoice(amount=total // people),
     })
+    masked_ocr = str(receipt.get("masked_ocr_text") or "").strip() or None
+    return updated_req, masked_ocr
 
 
 def create_app(
@@ -92,6 +95,8 @@ def create_app(
     seed_if_empty: bool = True,
     orchestrator: SafePayOrchestrator | None = None,
     orchestrator_mode: str | None = None,
+    gatekeeper_hook: GatekeeperHook | None = None,
+    enable_gatekeeper: bool | None = None,
 ) -> FastAPI:
     """Factory tạo FastAPI app (dễ truyền db_path và orchestrator riêng khi chạy test)."""
     load_backend_env()
@@ -100,11 +105,21 @@ def create_app(
     clarify_store = ClarifyContextStore()
     privacy_guard = PrivacyGuard(privacy_proxy)
     local_ocr = OcrReceiptService(privacy_guard)
-    active_orchestrator = orchestrator or SafePayOrchestrator(
-        config=OrchestratorConfig.from_env(mode_override=orchestrator_mode),
-        privacy_guard=privacy_guard,
-        clarify_store=clarify_store,
-    )
+    if orchestrator is not None:
+        active_orchestrator = orchestrator
+        active_gatekeeper: GatekeeperHook = gatekeeper_hook or orchestrator.gatekeeper_hook
+    else:
+        active_gatekeeper = (
+            gatekeeper_hook
+            if gatekeeper_hook is not None
+            else build_default_gatekeeper_hook(enabled=enable_gatekeeper)
+        )
+        active_orchestrator = SafePayOrchestrator(
+            config=OrchestratorConfig.from_env(mode_override=orchestrator_mode),
+            privacy_guard=privacy_guard,
+            clarify_store=clarify_store,
+            gatekeeper_hook=active_gatekeeper,
+        )
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -140,6 +155,7 @@ def create_app(
     app.state.privacy_proxy = privacy_proxy
     app.state.clarify_store = clarify_store
     app.state.orchestrator = active_orchestrator
+    app.state.gatekeeper_hook = active_gatekeeper
 
     @app.exception_handler(WalletError)
     async def _wallet_error_handler(_request: Request, exc: WalletError):
@@ -161,11 +177,14 @@ def create_app(
         try:
             if active_orchestrator.is_llm_enabled:
                 return active_orchestrator.handle_chat(conn, req)
+            local_req, local_ocr_text = _read_local_split(req, local_ocr)
             return handle_chat_message(
                 conn,
-                _read_local_split(req, local_ocr),
+                local_req,
                 proxy=privacy_proxy,
                 clarify_store=clarify_store,
+                gatekeeper_hook=active_gatekeeper,
+                masked_ocr_text=local_ocr_text,
             )
         finally:
             conn.close()
@@ -231,7 +250,7 @@ def create_app(
     def get_health() -> HealthResponse:
         return HealthResponse(
             status="ok",
-            gatekeeper_loaded=active_orchestrator.gatekeeper_loaded,
+            gatekeeper_loaded=active_gatekeeper.is_loaded,
         )
 
     return app

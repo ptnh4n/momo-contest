@@ -33,6 +33,9 @@ _SEP_LABELED_CCCD_RE = re.compile(
 _SEP_LABELED_PHONE_RE = re.compile(
     r"(?i)(\b(?:sđt|sdt|điện\s*thoại|dien\s*thoai|số\s*điện\s*thoại|phone)\s*[:#-]?\s*)((?:\+?84|0)[\d\s.\-]{8,16}\d)(?!\d)"
 )
+_SEP_BANK_SUFFIX_ACCT_RE = re.compile(
+    r"(?i)(?<!\d)(\d[\d\s.\-]{6,24}\d)(\s+(?:ngân\s*hàng|ngan\s*hang|bank|vcb|tcb|acb|bidv|vtb|tpb|vpb|stb|vib|mb(?:\s*bank)?|vietcombank|techcombank|mbbank|momo)\b)"
+)
 
 # Bare separated phone: 0987 654 321, 0987.654.321, +84 987 654 321
 _SEP_BARE_PHONE_RE = re.compile(
@@ -174,9 +177,21 @@ class PrivacyGuard:
                 return tok
             return m.group(0)
 
+        def _repl_bank_suffix_acct(m: re.Match[str]) -> str:
+            candidate, suffix = m.group(1).strip(), m.group(2)
+            if _CURRENCY_GROUPED_RE.match(candidate):
+                return m.group(0)
+            digits = re.sub(r"\D", "", candidate)
+            if 8 <= len(digits) <= 16:
+                tok = self._register_token(session_id, "ACCT", digits)
+                tokens_found[tok] = "ACCT"
+                return f"{tok}{suffix}"
+            return m.group(0)
+
         out = _SEP_LABELED_ACCT_RE.sub(_repl_labeled_acct, out)
         out = _SEP_LABELED_CCCD_RE.sub(_repl_labeled_cccd, out)
         out = _SEP_LABELED_PHONE_RE.sub(_repl_labeled_phone, out)
+        out = _SEP_BANK_SUFFIX_ACCT_RE.sub(_repl_bank_suffix_acct, out)
         out = _SEP_BARE_PHONE_RE.sub(_repl_bare_phone, out)
         out = _SEP_BARE_ACCT_RE.sub(_repl_bare_acct, out)
 

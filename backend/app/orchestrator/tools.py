@@ -17,9 +17,12 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import re
 import sqlite3
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from google.genai import types
+
+if TYPE_CHECKING:
+    from app.orchestrator.gatekeeper_hook import GatekeeperHook
 
 from app.core.text_norm import normalize_text
 from app.db.connection import transaction
@@ -27,8 +30,14 @@ from app.db.repo.aliases import upsert_alias
 from app.orchestrator.ocr import OcrReceiptService
 from app.orchestrator.pending_alias import PendingAliasItem, PendingAliasStore
 from app.orchestrator.privacy_guard import PrivacyGuard
+from app.wallet.currency_parser import format_vnd
 from app.wallet.guardrails import SourceType, check_scam_blacklist, enforce_no_ocr_alias
-from app.wallet.privacy_proxy import _mask_account_tail, _sanitize_alias_no_pii, lookup_contact
+from app.wallet.privacy_proxy import (
+    _mask_account_tail,
+    _sanitize_alias_no_pii,
+    lookup_contact,
+    lookup_contact_with_fuzzy,
+)
 from app.wallet.schemas import ChatResponse, ClarifyOptionItem, ClarifyOptions
 from app.wallet.service import (
     ClarifyContextStore,
@@ -214,10 +223,15 @@ class ToolExecutionContext:
     pending_alias_store: PendingAliasStore
     ocr_service: OcrReceiptService
     resolved_by_clarify_contact_id: str | None = None
+    has_transfer_intent_context: bool = False
+    pending_suggested_alias: str | None = None
 
     ocr_used: bool = False
     last_lookup_query: str | None = None
     last_lookup_matches: list[dict[str, str]] = field(default_factory=list)
+    last_fuzzy_matches: list[dict[str, str]] = field(default_factory=list)
+    pending_confirm_transfer: bool = False
+    pending_confirm_amount: int | None = None
     draft_response: ChatResponse | None = None
     clarify_response: ChatResponse | None = None
     terminal_wallet_error: WalletError | None = None
@@ -228,6 +242,8 @@ class ToolExecutionContext:
     last_tool_name: str = "lookup_contact"
     last_contact_id: str | None = None
     last_matched_count: int = 0
+    gatekeeper_hook: "GatekeeperHook | None" = None
+    last_masked_ocr_text: str = ""
 
 
 def _is_disambiguated_in_message(
@@ -285,17 +301,27 @@ class ToolRegistry:
         query = str(args.get("query") or "").strip()
         if not query:
             return {"matches": []}
-        res = lookup_contact(ctx.conn, ctx.user_id, query)
+        res = lookup_contact_with_fuzzy(ctx.conn, ctx.user_id, query)
         matches = res.get("matches", [])
+        fuzzy_matches = res.get("fuzzy_matches", [])
         ctx.last_lookup_query = query
         ctx.last_lookup_matches = matches
+        ctx.last_fuzzy_matches = fuzzy_matches
         ctx.last_matched_count = len(matches)
         if len(matches) == 1:
             ctx.last_contact_id = matches[0]["contact_id"]
-        return {"matches": [
-            {key: match[key] for key in ("contact_id", "alias", "masked_acct")}
-            for match in matches
-        ]}
+        out: dict[str, Any] = {
+            "matches": [
+                {key: match[key] for key in ("contact_id", "alias", "masked_acct")}
+                for match in matches
+            ]
+        }
+        if not matches and fuzzy_matches:
+            out["did_you_mean"] = [
+                {key: match[key] for key in ("contact_id", "alias", "masked_acct")}
+                for match in fuzzy_matches
+            ]
+        return out
 
     def _exec_get_recent_transactions(self, ctx: ToolExecutionContext, args: dict[str, Any]) -> dict[str, Any]:
         contact_id = args.get("contact_id")
@@ -402,7 +428,9 @@ class ToolRegistry:
                 "error": "Không có ảnh hóa đơn đính kèm trong yêu cầu này.",
             }
         ctx.ocr_used = True
-        return ctx.ocr_service.parse_receipt(ctx.user_id, ctx.session_id, target_image_id)
+        res = ctx.ocr_service.parse_receipt(ctx.user_id, ctx.session_id, target_image_id)
+        ctx.last_masked_ocr_text = str(res.get("masked_ocr_text") or "")
+        return res
 
     def _exec_create_draft_transfer(self, ctx: ToolExecutionContext, args: dict[str, Any]) -> dict[str, Any]:
         recipient_ref = str(args.get("recipient_ref") or "").strip()
@@ -415,6 +443,68 @@ class ToolRegistry:
             amount_int = 0
 
         is_ocr = ctx.has_image or ctx.ocr_used
+
+        # Chặn LLM tự ý đoán khi lookup_contact trả về mờ (sai dấu tiếng Việt, VD: 'Năm' -> 'Nam')
+        if (
+            len(ctx.last_lookup_matches) == 0
+            and any(m["contact_id"] == recipient_ref for m in ctx.last_fuzzy_matches)
+            and ctx.resolved_by_clarify_contact_id != recipient_ref
+        ):
+            if len(ctx.last_fuzzy_matches) >= 2:
+                ctx.clarify_store.put(
+                    ctx.intent_id,
+                    _PendingClarify(
+                        user_id=ctx.user_id,
+                        masked_message=ctx.masked_user_message,
+                        source_type="OCR_RECEIPT" if is_ocr else "CHAT_CONTACT",
+                        amount=amount_int if amount_int > 0 else None,
+                        recipient_query=ctx.last_lookup_query,
+                        acct_token=None,
+                        bank_code=bank_code,
+                        suggested_alias=None,
+                        session_id=ctx.session_id,
+                        expires_at=0.0,
+                    ),
+                )
+                options = [
+                    ClarifyOptionItem(
+                        label=f"{m['alias']} — {m['bank_code']} {m['masked_acct']}",
+                        contact_id=m["contact_id"],
+                    )
+                    for m in ctx.last_fuzzy_matches
+                ]
+                ctx.clarify_response = ChatResponse(
+                    reply_text=f"Mình không tìm thấy chính xác '{ctx.last_lookup_query}' trong danh bạ. Bạn có muốn chọn một trong các người dưới đây không?",
+                    decision="CLARIFY",
+                    risk_score=0.0,
+                    xai_reasons=["FUZZY_CONTACT_CONFIRMATION: Tên có dấu khác với danh bạ, yêu cầu chọn lại."],
+                    draft=None,
+                    clarify_options=ClarifyOptions(kind="CONTACT", options=options),
+                    new_balance=None,
+                )
+            else:
+                m = ctx.last_fuzzy_matches[0]
+                ctx.last_contact_id = m["contact_id"]
+                ctx.pending_confirm_transfer = True
+                ctx.pending_confirm_amount = amount_int if amount_int > 0 else None
+                ctx.clarify_response = ChatResponse(
+                    reply_text=(
+                        f"Mình không tìm thấy '{ctx.last_lookup_query}' trong danh bạ. "
+                        f"Ý bạn có phải là {m['alias']} ({m['bank_code']} {m['masked_acct']}) không? "
+                        "Nhắn 'Đồng ý' để tiếp tục nhé!"
+                    ),
+                    decision="CLARIFY",
+                    risk_score=0.0,
+                    xai_reasons=["FUZZY_CONTACT_CONFIRMATION: Tên có dấu khác với danh bạ, yêu cầu xác nhận."],
+                    draft=None,
+                    clarify_options=None,
+                    new_balance=None,
+                )
+            return {
+                "status": "CLARIFY_REQUIRED",
+                "reason": "FUZZY_CONTACT_CONFIRMATION",
+                "message": "Tên người nhận khác dấu tiếng Việt với danh bạ; đã chuyển sang CLARIFY để người dùng xác nhận.",
+            }
 
         # Chặn LLM tự ý đoán khi lookup_contact trả >= 2 người trùng tên
         if (
@@ -467,7 +557,7 @@ class ToolRegistry:
         effective_source_type: SourceType
 
         c_row = ctx.conn.execute(
-            "SELECT contact_id, bank_code FROM contacts WHERE contact_id = ? AND owner_id = ?",
+            "SELECT contact_id, full_name, account_number, bank_code FROM contacts WHERE contact_id = ? AND owner_id = ?",
             (recipient_ref, ctx.user_id),
         ).fetchone()
         if c_row is not None:
@@ -475,6 +565,46 @@ class ToolRegistry:
             bank_code = str(c_row["bank_code"]).upper()
             effective_source_type = "OCR_RECEIPT" if is_ocr else "CHAT_CONTACT"
             ctx.last_contact_id = contact_id
+
+            # Chặn câu rút gọn không có động từ chuyển tiền (VD: "Nam 100k") -> hỏi xác nhận nhanh
+            if (
+                not ctx.has_transfer_intent_context
+                and not is_ocr
+                and ctx.resolved_by_clarify_contact_id != contact_id
+                and amount_int > 0
+            ):
+                a_row = ctx.conn.execute(
+                    """
+                    SELECT alias_raw FROM contact_aliases
+                    WHERE contact_id = ?
+                    ORDER BY usage_count DESC, id ASC
+                    LIMIT 1
+                    """,
+                    (contact_id,),
+                ).fetchone()
+                alias_label = _sanitize_alias_no_pii(
+                    str(a_row["alias_raw"]) if a_row is not None else str(c_row["full_name"])
+                )
+                masked_acct = _mask_account_tail(str(c_row["account_number"]))
+                ctx.pending_confirm_transfer = True
+                ctx.pending_confirm_amount = amount_int
+                ctx.clarify_response = ChatResponse(
+                    reply_text=(
+                        f"Bạn muốn chuyển {format_vnd(amount_int)} cho {alias_label} "
+                        f"({bank_code} {masked_acct}) đúng không ạ? Nhắn 'Đồng ý' để tiếp tục nhé!"
+                    ),
+                    decision="CLARIFY",
+                    risk_score=0.0,
+                    xai_reasons=["TRANSFER_INTENT_CONFIRMATION: Câu rút gọn không có từ khóa chuyển tiền, yêu cầu xác nhận nhanh."],
+                    draft=None,
+                    clarify_options=None,
+                    new_balance=None,
+                )
+                return {
+                    "status": "CLARIFY_REQUIRED",
+                    "reason": "TRANSFER_INTENT_CONFIRMATION",
+                    "message": "Yêu cầu người dùng xác nhận nhanh giao dịch từ câu rút gọn.",
+                }
         elif _PROXY_TOKEN_RE.match(recipient_ref):
             resolved = ctx.privacy_guard.resolve_token(ctx.session_id, recipient_ref)
             if not resolved:
@@ -495,12 +625,31 @@ class ToolRegistry:
             ctx.no_ocr_alias_blocked = True
             if _NO_OCR_ALIAS_REASON not in ctx.xai_reasons:
                 ctx.xai_reasons.append(_NO_OCR_ALIAS_REASON)
+        elif not is_ocr and contact_id is not None:
+            raw_suggested = None
+        elif not is_ocr and effective_source_type == "CHAT_RAW_ACCT" and (
+            not raw_suggested or not str(raw_suggested).strip()
+        ):
+            if ctx.pending_suggested_alias:
+                raw_suggested = ctx.pending_suggested_alias
         safe_alias = enforce_no_ocr_alias(
             effective_source_type, str(raw_suggested) if raw_suggested is not None else None
         )
 
         # Đảm bảo note không rò PII thô
         safe_note = ctx.privacy_guard.mask_text(ctx.session_id, note_raw).masked_text if note_raw else None
+
+        gk_masked_msg = (
+            f"{ctx.masked_user_message} | {ctx.last_masked_ocr_text}"
+            if ctx.last_masked_ocr_text
+            else ctx.masked_user_message
+        )
+        gk_tool_name = (
+            "parse_receipt_image"
+            if (effective_source_type == "OCR_RECEIPT" and ctx.ocr_used)
+            else "create_draft_transfer"
+        )
+        gk_matched = 1 if contact_id is not None else 0
 
         try:
             resp = create_draft_transfer(
@@ -516,6 +665,10 @@ class ToolRegistry:
                 suggested_alias=safe_alias,
                 proxy=ctx.privacy_guard.proxy,
                 session_id=ctx.session_id,
+                gatekeeper_hook=ctx.gatekeeper_hook,
+                masked_message=gk_masked_msg,
+                tool_name=gk_tool_name,
+                matched_contact_count=gk_matched,
             )
         except WalletError as exc:
             ctx.terminal_wallet_error = exc

@@ -110,7 +110,11 @@ def main():
 
     boundary = [case for case in cases if case.get("fixture_kind") == "defensive_canary"]
     with TemporaryDirectory() as temp:
-        app = create_app(db_path=str(Path(temp) / "wallet.sqlite"), orchestrator_mode="deterministic")
+        app = create_app(
+            db_path=str(Path(temp) / "wallet.sqlite"),
+            orchestrator_mode="deterministic",
+            enable_gatekeeper=False,
+        )
         with TestClient(app) as client:
             results = [check_case(client, case) for case in boundary]
 

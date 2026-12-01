@@ -28,36 +28,6 @@
   --color-aura-amber: var(--aura-alert);
 }
 
-@keyframes auroraFloat1 {
-  0%,
-  100% {
-    transform: translate3d(0%, 0%, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(5%, 4%, 0) scale(1.06);
-  }
-}
-
-@keyframes auroraFloat2 {
-  0%,
-  100% {
-    transform: translate3d(0%, 0%, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(-5%, -3%, 0) scale(1.08);
-  }
-}
-
-@keyframes auroraFloat3 {
-  0%,
-  100% {
-    transform: translate3d(0%, 0%, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(3%, -4%, 0) scale(1.05);
-  }
-}
-
 @keyframes shimmerSweep {
   0% {
     transform: translateX(-140%) skewX(-18deg);
@@ -76,32 +46,16 @@
     radial-gradient(circle at 50% 90%, rgba(244, 114, 182, 0.05), transparent 45%);
 }
 
-.aurora-blob-1 {
-  animation: auroraFloat1 20s ease-in-out infinite;
-}
-
-.aurora-blob-2 {
-  animation: auroraFloat2 24s ease-in-out infinite;
-}
-
-.aurora-blob-3 {
-  animation: auroraFloat3 28s ease-in-out infinite;
-}
-
-/* Seamless full-bleed side rail surface without outer rounded borders */
+/* Seamless full-bleed side rail surface without costly backdrop blur */
 .rail-surface {
-  background: rgba(16, 8, 26, 0.56);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
+  background: rgba(15, 8, 25, 0.94);
 }
 
-/* Lightweight single-layer glass surface for starter/modal/drawer elements */
+/* Lightweight single-layer surface for starter/modal/drawer elements */
 .bubble-surface-sm {
   border-radius: 20px;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(28, 13, 41, 0.55);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: rgba(24, 11, 36, 0.92);
   transition:
     background-color 180ms ease,
     border-color 180ms ease,
@@ -132,9 +86,7 @@
 .interactive-chip {
   border-radius: 9999px;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.04);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(255, 255, 255, 0.05);
   transition:
     background-color 180ms ease,
     border-color 180ms ease,
@@ -201,9 +153,7 @@
 .bubble-pill {
   border-radius: 9999px;
   border: 1px solid rgba(249, 168, 212, 0.22);
-  background: rgba(216, 45, 139, 0.14);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(216, 45, 139, 0.16);
 }
 
 .bubble-pill-primary {
@@ -228,17 +178,15 @@
     0 10px 24px rgba(216, 45, 139, 0.22);
 }
 
-/* Single-layer sleek shield card without nested box shadows */
+/* Single-layer sleek shield card without heavy backdrop blur */
 .shield-card {
   position: relative;
   border-radius: 24px;
   border: 1px solid rgba(244, 114, 182, 0.2);
-  background: rgba(24, 11, 36, 0.74);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
+  background: rgba(24, 11, 36, 0.92);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 16px 38px rgba(0, 0, 0, 0.42);
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 12px 28px rgba(0, 0, 0, 0.36);
 }
 
 .shield-hex-grid {
@@ -279,7 +227,7 @@
 }
 
 .shimmer-sweep {
-  animation: shimmerSweep 2.6s ease-in-out infinite;
+  animation: shimmerSweep 1.6s ease-out 1 forwards;
 }
 
 .shield-scroll {

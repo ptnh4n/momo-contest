@@ -25,7 +25,11 @@ def rule_only(cases):
     from app.wallet.api import create_app
 
     with TemporaryDirectory() as tmp:
-        app = create_app(db_path=str(Path(tmp) / "qa.db"), orchestrator_mode="deterministic")
+        app = create_app(
+            db_path=str(Path(tmp) / "qa.db"),
+            orchestrator_mode="deterministic",
+            enable_gatekeeper=False,
+        )
         with TestClient(app) as client:
             for case in cases:
                 reset = client.post("/api/demo/reset", json=USER)

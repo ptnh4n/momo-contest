@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import {
   confirmDraftTransaction,
   type ConfirmApiResponse,
+  type ContactView,
   type DraftObject,
 } from "@/services/demoService";
 import { formatVnd } from "@/components/PaymentConfirmCard";
@@ -24,6 +25,7 @@ export interface AuthPinModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   draft: DraftObject | null;
+  contacts?: ContactView[];
   onConfirmSuccess: (res: ConfirmApiResponse) => void;
   onConfirmExecute?: (
     txId: string,
@@ -36,19 +38,41 @@ const BIOMETRIC_DEMO_PIN = "123456";
 
 /**
  * AuthPinModal — Xác thực giao dịch bằng mã PIN 6 số hoặc mô phỏng Quét vân tay / FaceID.
- * Bảo toàn quy tắc NO_OCR_ALIAS & không tự ý lưu biệt danh khi quét sinh trắc học.
+ * Mặc định tích chọn lưu biệt danh cho người nhận mới qua chat trực tiếp (cả PIN & sinh trắc học),
+ * bỏ checkbox khi tài khoản đã có trong danh bạ và luôn khóa chặn tuyệt đối cho OCR_RECEIPT (NO_OCR_ALIAS).
  */
 export function AuthPinModal({
   open,
   onOpenChange,
   draft,
+  contacts = [],
   onConfirmSuccess,
   onConfirmExecute,
 }: AuthPinModalProps) {
   const [pin, setPin] = React.useState("");
-  const [saveAlias, setSaveAlias] = React.useState(false);
+  const isExistingContact = Boolean(
+    draft &&
+      (draft.source_type === "CHAT_CONTACT" ||
+        contacts.some(
+          (c) =>
+            c.account_number === draft.recipient_account &&
+            (!draft.bank_code ||
+              c.bank_code.toUpperCase() === draft.bank_code.toUpperCase())
+        ))
+  );
   const suggestedAlias =
-    draft?.source_type === "OCR_RECEIPT" ? null : draft?.suggested_alias;
+    !draft || draft.source_type === "OCR_RECEIPT" || isExistingContact
+      ? null
+      : draft.suggested_alias;
+  const [aliasOverride, setAliasOverride] = React.useState<{
+    txId: string;
+    checked: boolean;
+  } | null>(null);
+  const saveAlias =
+    Boolean(suggestedAlias) &&
+    (aliasOverride !== null && aliasOverride.txId === draft?.tx_id
+      ? aliasOverride.checked
+      : true);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [isScanning, setIsScanning] = React.useState(false);
 
@@ -56,7 +80,7 @@ export function AuthPinModal({
     if (isScanning || isSubmitting) return;
     if (!next) {
       setPin("");
-      setSaveAlias(false);
+      setAliasOverride(null);
       setIsSubmitting(false);
       setIsScanning(false);
     }
@@ -77,7 +101,7 @@ export function AuthPinModal({
       }
       onConfirmSuccess(res);
       setPin("");
-      setSaveAlias(false);
+      setAliasOverride(null);
       onOpenChange(false);
     } catch (err) {
       const msg =
@@ -95,14 +119,14 @@ export function AuthPinModal({
       toast.error("Vui lòng nhập đủ 6 chữ số mã PIN");
       return;
     }
-    await executeConfirm(pin, Boolean(suggestedAlias && saveAlias));
+    await executeConfirm(pin, saveAlias);
   };
 
   const handleBiometricScan = async () => {
     if (!draft || isSubmitting || isScanning) return;
     setIsScanning(true);
     await new Promise((resolve) => setTimeout(resolve, 1000));
-    await executeConfirm(BIOMETRIC_DEMO_PIN, false);
+    await executeConfirm(BIOMETRIC_DEMO_PIN, saveAlias);
   };
 
   return (
@@ -196,13 +220,20 @@ export function AuthPinModal({
                   <input
                     type="checkbox"
                     checked={saveAlias}
-                    onChange={(event) => setSaveAlias(event.target.checked)}
+                    onChange={(event) => {
+                      if (draft) {
+                        setAliasOverride({
+                          txId: draft.tx_id,
+                          checked: event.target.checked,
+                        });
+                      }
+                    }}
                     disabled={isSubmitting}
                     className="size-4 accent-[#D82D8B]"
                   />
                   <span>
-                    Lưu người nhận với biệt danh “{suggestedAlias}” khi xác nhận
-                    PIN
+                    Lưu người nhận với biệt danh “{suggestedAlias}” sau khi xác
+                    thực
                   </span>
                 </label>
               )}

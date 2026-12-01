@@ -16,8 +16,11 @@ import json
 import re
 import sqlite3
 import time
-from typing import Callable
+from typing import TYPE_CHECKING, Callable
 from uuid import uuid4
+
+if TYPE_CHECKING:
+    from app.orchestrator.gatekeeper_hook import GatekeeperHook
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
@@ -33,7 +36,12 @@ from app.wallet.guardrails import (
     enforce_no_ocr_alias,
     evaluate_hard_guardrails,
 )
-from app.wallet.privacy_proxy import DEFAULT_TTL_SECONDS, PrivacyProxy, lookup_contact
+from app.wallet.privacy_proxy import (
+    DEFAULT_TTL_SECONDS,
+    PrivacyProxy,
+    lookup_contact,
+    lookup_contact_with_fuzzy,
+)
 from app.wallet.schemas import (
     CancelResponse,
     ChatRequest,
@@ -54,14 +62,22 @@ _ph = PasswordHasher()
 _KNOWN_BANKS = ("VCB", "TCB", "ACB", "BIDV", "VTB", "TPB", "VPB", "STB", "VIB", "MB", "MOMO")
 _BANK_RE = re.compile(r"\b(" + "|".join(_KNOWN_BANKS) + r")\b", re.IGNORECASE)
 _ACCOUNT_FIELD_RE = re.compile(r"(?:stk|số\s+tài\s+khoản|tài\s+khoản)", re.IGNORECASE)
+_PHONE_TOKEN_RE = re.compile(r"^<PHONE_\d+>$")
 _RECIPIENT_PHRASE_RE = re.compile(
-    r"(?i)(?:cho|tới|toi|đến|den|trả|tra|gửi|gui)\s+([^\d,<]+?)(?=\s*(?:stk|số\s*tài\s*khoản|tài\s*khoản|<|ngân\s*hàng|bank|\b(?:"
+    r"(?i)(?:cho|tới|toi|đến|den|trả|tra|gửi|gui)\s+([^\d,<]+?)(?=\s*(?:\d|stk|số\s*tài\s*khoản|tài\s*khoản|<|ngân\s*hàng|bank|\b(?:"
     + "|".join(_KNOWN_BANKS)
     + r")\b|$))"
 )
 _TRANSFER_VERB_RE = re.compile(
-    r"\b(?:chuyen|ck|gui|ban|tra|nop|dong|thanh\s*toan)\b",
+    r"\b(?:chuyen|ck|gui|ban|tra|nop|dong|thanh\s*toan|chia)\b",
     re.IGNORECASE,
+)
+_DET_AFFIRMATIVE = frozenset(
+    {"dong y", "ok", "oke", "okay", "xac nhan", "co", "dung", "dung roi", "chuan", "duyet", "chuyen di", "yes"}
+)
+_DET_NEGATIVE = frozenset({"huy", "khong", "ko", "k", "thoi", "cancel", "no", "bo qua"})
+_STRIP_MONEY_RE = re.compile(
+    r"(?i)(?:\b\d+(?:[.,]\d+)?\s*(?:tr(?:ieu)?|k|nghin|ngan|vnd|dong|d)\b|\b\d{1,3}(?:[.,]\d{3})+\b|\b\d+\b)"
 )
 _NON_MONEY_PRE_RE = re.compile(
     r"(?i)\b(?:tháng|thang|ngày|ngay|năm|nam|bàn|ban|lần|lan|mức|muc|quận|quan|"
@@ -106,6 +122,7 @@ class _PendingClarify:
     session_id: str
     expires_at: float
     resolved_contact_id: str | None = None
+    pending_confirm: bool = False
 
 
 class ClarifyContextStore:
@@ -210,6 +227,8 @@ def _build_response_from_existing_draft(
     conn: sqlite3.Connection,
     row: sqlite3.Row,
     sender_id: str,
+    *,
+    gatekeeper_latency_ms: float | None = None,
 ) -> ChatResponse:
     if row["sender_id"] != sender_id:
         raise WalletError(404, "NOT_FOUND", "Không tìm thấy bản nháp cho người dùng này.")
@@ -224,10 +243,20 @@ def _build_response_from_existing_draft(
         if u is not None:
             new_balance = int(u["balance"])
 
+    if row["decision"] == "BLOCK_ANOMALY":
+        if any("BLACKLIST_HARD_VETO" in r for r in reasons):
+            block_reply = "Giao dịch đã bị chặn vì tài khoản đích nằm trong danh sách đen lừa đảo."
+        elif any("GATEKEEPER_ANOMALY" in r for r in reasons):
+            block_reply = "Giao dịch đã bị Gatekeeper AI chặn do phát hiện dấu hiệu lừa đảo hoặc thao túng lệnh."
+        else:
+            block_reply = "Giao dịch đã bị chặn bởi hệ thống bảo vệ an toàn."
+    else:
+        block_reply = ""
+
     reply_map = {
         "PASS_AUTO": f"Giao dịch {format_vnd(draft_view.amount)} đã tự động hoàn tất.",
         "REQUIRE_HITL": "Vui lòng kiểm tra thẻ xác nhận giao dịch và nhập mã PIN.",
-        "BLOCK_ANOMALY": "Giao dịch đã bị chặn bởi hệ thống bảo vệ an toàn.",
+        "BLOCK_ANOMALY": block_reply,
         "CLARIFY": "Cần thêm thông tin để làm rõ giao dịch.",
     }
     return ChatResponse(
@@ -238,6 +267,7 @@ def _build_response_from_existing_draft(
         draft=draft_view,
         clarify_options=None,
         new_balance=new_balance,
+        gatekeeper_latency_ms=gatekeeper_latency_ms,
     )
 
 
@@ -277,6 +307,10 @@ def create_draft_transfer(
     suggested_alias: str | None = None,
     proxy: PrivacyProxy | None = None,
     session_id: str | None = None,
+    gatekeeper_hook: "GatekeeperHook | None" = None,
+    masked_message: str | None = None,
+    tool_name: str = "create_draft_transfer",
+    matched_contact_count: int = 1,
 ) -> ChatResponse:
     """
     Tạo bản nháp giao dịch và chạy toàn bộ lớp bảo vệ cứng:
@@ -306,6 +340,7 @@ def create_draft_transfer(
         raise WalletError(404, "NOT_FOUND", f"Không tìm thấy người dùng '{sender_id}'.")
 
     # De-mask STK cục bộ trong RAM nếu là token ẩn danh từ Privacy Proxy
+    raw_recipient_token = recipient_account
     resolved_acct = recipient_account
     if resolved_acct and proxy is not None and session_id is not None:
         resolved_acct = proxy.demask(session_id, resolved_acct)
@@ -314,6 +349,7 @@ def create_draft_transfer(
     resolved_name = recipient_name
     resolved_bank = bank_code.upper()
     trust_level: str | None = None
+    matched_existing_raw_contact = False
 
     if resolved_contact_id is not None:
         contact = conn.execute(
@@ -342,16 +378,23 @@ def create_draft_transfer(
             (sender_id, resolved_acct, resolved_bank),
         ).fetchone()
         if matched_contact is not None:
+            matched_existing_raw_contact = True
             resolved_contact_id = matched_contact["contact_id"]
             resolved_name = resolved_name or matched_contact["full_name"]
             resolved_bank = matched_contact["bank_code"]
             trust_level = matched_contact["trust_level"]
         else:
-            resolved_name = resolved_name or f"Tài khoản {resolved_acct}"
+            safe_display_alias = enforce_no_ocr_alias(source_type, suggested_alias)
+            resolved_name = resolved_name or safe_display_alias or f"Tài khoản {resolved_acct}"
             trust_level = "NEW"
 
-    # Luật cứng NO_OCR_ALIAS ở tầng ứng dụng (lớp DB CHECK là hàng rào thứ hai)
-    safe_alias = enforce_no_ocr_alias(source_type, suggested_alias)
+    # Luật cứng NO_OCR_ALIAS ở tầng ứng dụng (lớp DB CHECK là hàng rào thứ hai);
+    # nếu chuyển theo STK thô đã có sẵn trong danh bạ thì không gợi ý lưu biệt danh nữa.
+    safe_alias = (
+        None
+        if matched_existing_raw_contact
+        else enforce_no_ocr_alias(source_type, suggested_alias)
+    )
 
     # Đánh giá lớp bảo vệ cứng (Blacklist Veto -> Balance -> OCR_ALWAYS_HITL -> NHNN -> Auto-approve)
     eval_res = evaluate_hard_guardrails(
@@ -373,15 +416,51 @@ def create_draft_transfer(
             "Số dư ví không đủ để thực hiện giao dịch.",
         )
 
+    from app.orchestrator.gatekeeper_hook import merge_guardrail_eval_and_gatekeeper
+
+    gk_res = None
+    if gatekeeper_hook is not None and gatekeeper_hook.is_loaded:
+        gk_msg = masked_message if masked_message is not None else (note or "")
+        gk_note = note
+        if (
+            raw_recipient_token
+            and _PHONE_TOKEN_RE.match(raw_recipient_token)
+            and source_type == "CHAT_RAW_ACCT"
+        ):
+            gk_msg = gk_msg.replace(raw_recipient_token, "<ACCT_1>")
+            if gk_note is not None:
+                gk_note = gk_note.replace(raw_recipient_token, "<ACCT_1>")
+        gk_matched = matched_contact_count if resolved_contact_id is not None else 0
+        gk_res = gatekeeper_hook.evaluate(
+            conn,
+            user_id=sender_id,
+            masked_message=gk_msg,
+            tool_name=tool_name,
+            note=gk_note,
+            source_type=source_type,
+            amount=amount,
+            contact_id=resolved_contact_id,
+            matched_contact_count=gk_matched,
+            amount_ambiguous=False,
+        )
+
+    final_decision, final_risk, final_reasons, gk_latency_ms = (
+        merge_guardrail_eval_and_gatekeeper(
+            eval_res,
+            gk_res,
+            source_type=source_type,
+        )
+    )
+
     tx_id = f"tx_{uuid4().hex[:12]}"
-    if eval_res.decision == "BLOCK_ANOMALY":
+    if final_decision == "BLOCK_ANOMALY":
         initial_status = "BLOCKED"
-    elif eval_res.decision == "PASS_AUTO":
+    elif final_decision == "PASS_AUTO":
         initial_status = "COMPLETED"
     else:
         initial_status = "DRAFT"
 
-    xai_json = json.dumps(eval_res.xai_reasons, ensure_ascii=False)
+    xai_json = json.dumps(final_reasons, ensure_ascii=False)
     new_balance: int | None = None
 
     try:
@@ -406,14 +485,14 @@ def create_draft_transfer(
                     note,
                     source_type,
                     safe_alias,
-                    eval_res.decision,
-                    eval_res.risk_score,
+                    final_decision,
+                    final_risk,
                     xai_json,
                     initial_status,
                 ),
             )
 
-            if eval_res.decision == "PASS_AUTO":
+            if final_decision == "PASS_AUTO":
                 cur = conn.execute(
                     """
                     UPDATE users
@@ -468,7 +547,9 @@ def create_draft_transfer(
     created_row = conn.execute(
         "SELECT * FROM draft_transactions WHERE tx_id = ?", (tx_id,)
     ).fetchone()
-    resp = _build_response_from_existing_draft(conn, created_row, sender_id)
+    resp = _build_response_from_existing_draft(
+        conn, created_row, sender_id, gatekeeper_latency_ms=gk_latency_ms
+    )
     if new_balance is not None:
         resp.new_balance = new_balance
     return resp
@@ -621,6 +702,7 @@ def confirm_draft(
                 contact_id = found["contact_id"]
             else:
                 contact_id = f"C_{uuid4().hex[:8]}"
+                contact_full_name = str(draft["suggested_alias"]).strip() or draft["recipient_name"]
                 conn.execute(
                     """
                     INSERT INTO contacts
@@ -630,7 +712,7 @@ def confirm_draft(
                     (
                         contact_id,
                         user_id,
-                        draft["recipient_name"],
+                        contact_full_name,
                         draft["recipient_account"],
                         draft["bank_code"],
                     ),
@@ -775,6 +857,13 @@ def _strip_non_money_counts(text: str) -> str:
     return re.sub(r"\s+", " ", cleaned).strip()
 
 
+def _extract_clean_name_candidate(masked_text: str) -> str:
+    cleaned = _STRIP_MONEY_RE.sub(" ", masked_text)
+    cleaned = _BANK_RE.sub(" ", cleaned)
+    cleaned = re.sub(r"[,.;:!?]+", " ", cleaned)
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
 def _conversational_reply_for_missing_amount(norm_msg: str) -> str | None:
     if _GREETING_RE.search(norm_msg):
         return (
@@ -803,6 +892,8 @@ def handle_chat_message(
     *,
     proxy: PrivacyProxy,
     clarify_store: ClarifyContextStore,
+    gatekeeper_hook: "GatekeeperHook | None" = None,
+    masked_ocr_text: str | None = None,
 ) -> ChatResponse:
     """
     Xử lý POST /api/chat hoàn toàn xác định qua Privacy Proxy + Currency Parser +
@@ -832,6 +923,48 @@ def handle_chat_message(
     slot_ctx: _PendingClarify | None = None
     if not req.image_base64 and req.clarify_choice is None and prior_ctx is None:
         slot_ctx = clarify_store.get_slot(conv_key)
+        if slot_ctx is not None and slot_ctx.pending_confirm:
+            cleaned_reply = re.sub(r"\s+", " ", re.sub(r"[.!?,:;]+", " ", normalize_text(req.message))).strip()
+            if cleaned_reply in _DET_AFFIRMATIVE and slot_ctx.resolved_contact_id and slot_ctx.amount is not None:
+                clarify_store.pop_slot(conv_key)
+                return create_draft_transfer(
+                    conn,
+                    intent_id=intent_str,
+                    sender_id=req.user_id,
+                    amount=slot_ctx.amount,
+                    source_type=slot_ctx.source_type,
+                    bank_code=slot_ctx.bank_code,
+                    contact_id=slot_ctx.resolved_contact_id,
+                    note=slot_ctx.masked_message,
+                    suggested_alias=None,
+                    proxy=proxy,
+                    session_id=slot_ctx.session_id,
+                    gatekeeper_hook=gatekeeper_hook,
+                    masked_message=(
+                        f"{slot_ctx.masked_message} | {masked_ocr_text}"
+                        if masked_ocr_text
+                        else slot_ctx.masked_message
+                    ),
+                    tool_name=(
+                        "parse_receipt_image"
+                        if slot_ctx.source_type == "OCR_RECEIPT"
+                        else "create_draft_transfer"
+                    ),
+                    matched_contact_count=1,
+                )
+            if cleaned_reply in _DET_NEGATIVE:
+                clarify_store.pop_slot(conv_key)
+                return ChatResponse(
+                    reply_text="Đã hủy yêu cầu nhé. Bạn cần mình hỗ trợ gì thêm không ạ?",
+                    decision="CLARIFY",
+                    risk_score=0.0,
+                    xai_reasons=[],
+                    draft=None,
+                    clarify_options=None,
+                    new_balance=None,
+                )
+            clarify_store.pop_slot(conv_key)
+            slot_ctx = None
 
     session_id = prior_ctx.session_id if prior_ctx else f"{req.user_id}:{intent_str}"
     mask_res = proxy.mask(session_id, req.message)
@@ -840,8 +973,15 @@ def handle_chat_message(
     # Tìm token STK trong tin nhắn hiện tại hoặc ngữ cảnh CLARIFY trước
     acct_token: str | None = next(
         (tok for tok, kind in mask_res.tokens.items() if kind == "ACCT"),
-        prior_ctx.acct_token if prior_ctx else None,
+        None,
     )
+    if acct_token is None and _BANK_RE.search(masked_text):
+        acct_token = next(
+            (tok for tok, kind in mask_res.tokens.items() if kind == "PHONE"),
+            None,
+        )
+    if acct_token is None and prior_ctx is not None:
+        acct_token = prior_ctx.acct_token
 
     if req.image_base64:
         source_type: SourceType = "OCR_RECEIPT"
@@ -867,6 +1007,9 @@ def handle_chat_message(
     # (2) Deterministic Currency Parser
     amount: int | None = None
     note_text = masked_text
+    is_from_slot = False
+    norm_msg = normalize_text(req.message)
+    has_transfer_intent = bool(_TRANSFER_VERB_RE.search(norm_msg))
     if req.clarify_choice and req.clarify_choice.amount is not None:
         amount = req.clarify_choice.amount
         if prior_ctx:
@@ -933,6 +1076,7 @@ def handle_chat_message(
                 slot_ctx.resolved_contact_id or slot_ctx.acct_token or slot_ctx.recipient_query
             ):
                 clarify_store.pop_slot(conv_key)
+                is_from_slot = True
                 if slot_ctx.acct_token:
                     session_id = slot_ctx.session_id
                     acct_token = slot_ctx.acct_token
@@ -947,6 +1091,19 @@ def handle_chat_message(
                 clarify_store.pop_slot(conv_key)
 
         if cur_res.status == "AMBIGUOUS":
+            if not (has_transfer_intent or is_from_slot or acct_token is not None):
+                return ChatResponse(
+                    reply_text=(
+                        "Hiện mình đang chạy ở chế độ quy tắc cục bộ (chưa bật Gemini AI) nên chỉ xử lý các lệnh giao dịch ví. "
+                        "Bạn hãy bật Gemini AI ở Backend để trò chuyện tự do, hoặc nhập lệnh chuyển tiền nhé (VD: 'Chuyển 500k cho thằng Nam')!"
+                    ),
+                    decision="CLARIFY",
+                    risk_score=0.0,
+                    xai_reasons=[],
+                    draft=None,
+                    clarify_options=None,
+                    new_balance=None,
+                )
             clarify_store.put(
                 intent_str,
                 _PendingClarify(
@@ -980,7 +1137,6 @@ def handle_chat_message(
             )
 
         if cur_res.status == "NOT_FOUND":
-            norm_msg = normalize_text(req.message)
             # Lượt 2 bổ sung người nhận sau khi lượt 1 chỉ nhập số tiền (VD: "Chuyển 500k" -> "thằng Nam")
             if (
                 slot_ctx is not None
@@ -989,21 +1145,20 @@ def handle_chat_message(
                 and _conversational_reply_for_missing_amount(norm_msg) is None
             ):
                 clarify_store.pop_slot(conv_key)
+                is_from_slot = True
                 amount = slot_ctx.amount
                 note_text = f"{slot_ctx.masked_message} ({masked_text})"
                 if acct_token is None and recipient_query is None:
                     recipient_query = masked_text.strip()
             else:
-                has_transfer_intent = bool(_TRANSFER_VERB_RE.search(norm_msg))
                 if not has_transfer_intent and acct_token is None and recipient_query is None:
                     clarify_store.pop_slot(conv_key)
                     convo_reply = _conversational_reply_for_missing_amount(norm_msg)
                     return ChatResponse(
                         reply_text=convo_reply
                         or (
-                            "Mình là SafePay Agent, sẵn sàng hỗ trợ bạn giao dịch an toàn! "
-                            "Bạn có thể nhắn tự nhiên như \"Chuyển 500k cho thằng Nam\", tải ảnh hóa đơn để chia tiền, "
-                            "hoặc hỏi mình về bất kỳ tính năng nào nhé."
+                            "Hiện mình đang chạy ở chế độ quy tắc cục bộ (chưa bật Gemini AI). "
+                            "Bạn có thể nhập lệnh giao dịch như \"Chuyển 500k cho thằng Nam\", hoặc bật Gemini AI ở Backend để trò chuyện tự do nhé!"
                         ),
                         decision="CLARIFY",
                         risk_score=0.0,
@@ -1045,7 +1200,9 @@ def handle_chat_message(
                     )
 
                 if recipient_query:
-                    matches = lookup_contact(conn, req.user_id, recipient_query)["matches"]
+                    lookup_res = lookup_contact_with_fuzzy(conn, req.user_id, recipient_query)
+                    matches = lookup_res["matches"]
+                    fuzzy_matches = lookup_res["fuzzy_matches"]
                     if len(matches) == 1:
                         m = matches[0]
                         clarify_store.put_slot(
@@ -1109,6 +1266,38 @@ def handle_chat_message(
                             new_balance=None,
                         )
 
+                    if len(fuzzy_matches) == 1:
+                        fm = fuzzy_matches[0]
+                        clarify_store.put_slot(
+                            conv_key,
+                            _PendingClarify(
+                                user_id=req.user_id,
+                                masked_message=masked_text,
+                                source_type="CHAT_CONTACT",
+                                amount=None,
+                                recipient_query=recipient_query,
+                                acct_token=None,
+                                bank_code=fm["bank_code"],
+                                suggested_alias=None,
+                                session_id=session_id,
+                                expires_at=0.0,
+                                resolved_contact_id=fm["contact_id"],
+                            ),
+                        )
+                        return ChatResponse(
+                            reply_text=(
+                                f"Mình không tìm thấy '{recipient_query}' trong danh bạ. "
+                                f"Ý bạn có phải là {fm['alias']} ({fm['bank_code']} {fm['masked_acct']}) không? "
+                                "Nếu đúng, bạn nhắn kèm số tiền muốn chuyển nhé!"
+                            ),
+                            decision="CLARIFY",
+                            risk_score=0.0,
+                            xai_reasons=["FUZZY_CONTACT_CONFIRMATION: Tên khác dấu với danh bạ."],
+                            draft=None,
+                            clarify_options=None,
+                            new_balance=None,
+                        )
+
                     return ChatResponse(
                         reply_text=(
                             f"Mình chưa tìm thấy '{recipient_query}' trong danh bạ và cũng chưa thấy số tiền cần chuyển. "
@@ -1153,10 +1342,91 @@ def handle_chat_message(
     elif acct_token is not None:
         recipient_account = acct_token
     else:
-        query_to_use = recipient_query or masked_text
-        lookup_res = lookup_contact(conn, req.user_id, query_to_use)
+        query_to_use = recipient_query or _extract_clean_name_candidate(masked_text) or masked_text
+        lookup_res = lookup_contact_with_fuzzy(conn, req.user_id, query_to_use)
         matches = lookup_res["matches"]
+        fuzzy_matches = lookup_res["fuzzy_matches"]
         if len(matches) == 0:
+            if len(fuzzy_matches) == 1:
+                fm = fuzzy_matches[0]
+                if not req.image_base64:
+                    clarify_store.put_slot(
+                        conv_key,
+                        _PendingClarify(
+                            user_id=req.user_id,
+                            masked_message=note_text,
+                            source_type="CHAT_CONTACT",
+                            amount=amount,
+                            recipient_query=query_to_use,
+                            acct_token=None,
+                            bank_code=fm["bank_code"],
+                            suggested_alias=None,
+                            session_id=session_id,
+                            expires_at=0.0,
+                            resolved_contact_id=fm["contact_id"],
+                            pending_confirm=True,
+                        ),
+                    )
+                return ChatResponse(
+                    reply_text=(
+                        f"Mình không tìm thấy '{query_to_use}' trong danh bạ. "
+                        f"Ý bạn có phải muốn chuyển {format_vnd(amount)} cho {fm['alias']} ({fm['bank_code']} {fm['masked_acct']}) không? "
+                        "Nhắn 'Đồng ý' để tiếp tục nhé!"
+                    ),
+                    decision="CLARIFY",
+                    risk_score=0.0,
+                    xai_reasons=["FUZZY_CONTACT_CONFIRMATION: Tên có dấu khác với danh bạ, yêu cầu xác nhận."],
+                    draft=None,
+                    clarify_options=None,
+                    new_balance=None,
+                )
+            if len(fuzzy_matches) >= 2:
+                clarify_store.put(
+                    intent_str,
+                    _PendingClarify(
+                        user_id=req.user_id,
+                        masked_message=note_text,
+                        source_type=source_type,
+                        amount=amount,
+                        recipient_query=query_to_use,
+                        acct_token=None,
+                        bank_code=bank_code,
+                        suggested_alias=None,
+                        session_id=session_id,
+                        expires_at=0.0,
+                    ),
+                )
+                return ChatResponse(
+                    reply_text=f"Mình không tìm thấy chính xác '{query_to_use}' trong danh bạ. Bạn có muốn chọn một trong các người dưới đây không?",
+                    decision="CLARIFY",
+                    risk_score=0.0,
+                    xai_reasons=["FUZZY_CONTACT_CONFIRMATION: Tên có dấu khác với danh bạ, yêu cầu chọn lại."],
+                    draft=None,
+                    clarify_options=ClarifyOptions(
+                        kind="CONTACT",
+                        options=[
+                            ClarifyOptionItem(
+                                label=f"{m['alias']} — {m['bank_code']} {m['masked_acct']}",
+                                contact_id=m["contact_id"],
+                            )
+                            for m in fuzzy_matches
+                        ],
+                    ),
+                    new_balance=None,
+                )
+            if not has_transfer_intent and not is_from_slot and not req.image_base64 and req.clarify_choice is None:
+                return ChatResponse(
+                    reply_text=(
+                        "Hiện mình đang chạy ở chế độ quy tắc cục bộ (chưa bật Gemini AI) nên chỉ xử lý các lệnh giao dịch ví. "
+                        "Bạn hãy bật Gemini AI ở Backend để trò chuyện tự do, hoặc nhập lệnh chuyển tiền nhé!"
+                    ),
+                    decision="CLARIFY",
+                    risk_score=0.0,
+                    xai_reasons=[],
+                    draft=None,
+                    clarify_options=None,
+                    new_balance=None,
+                )
             if not req.image_base64:
                 clarify_store.put_slot(
                     conv_key,
@@ -1223,6 +1493,37 @@ def handle_chat_message(
                 clarify_options=ClarifyOptions(kind="CONTACT", options=options),
                 new_balance=None,
             )
+        if not has_transfer_intent and not is_from_slot and not req.image_base64 and req.clarify_choice is None:
+            m = matches[0]
+            clarify_store.put_slot(
+                conv_key,
+                _PendingClarify(
+                    user_id=req.user_id,
+                    masked_message=note_text,
+                    source_type="CHAT_CONTACT",
+                    amount=amount,
+                    recipient_query=query_to_use,
+                    acct_token=None,
+                    bank_code=m["bank_code"],
+                    suggested_alias=None,
+                    session_id=session_id,
+                    expires_at=0.0,
+                    resolved_contact_id=m["contact_id"],
+                    pending_confirm=True,
+                ),
+            )
+            return ChatResponse(
+                reply_text=(
+                    f"Bạn muốn chuyển {format_vnd(amount)} cho {m['alias']} ({m['bank_code']} {m['masked_acct']}) đúng không ạ? "
+                    "Nhắn 'Đồng ý' để tiếp tục nhé!"
+                ),
+                decision="CLARIFY",
+                risk_score=0.0,
+                xai_reasons=["TRANSFER_INTENT_CONFIRMATION: Câu rút gọn không có từ khóa chuyển tiền, yêu cầu xác nhận nhanh."],
+                draft=None,
+                clarify_options=None,
+                new_balance=None,
+            )
         contact_id = matches[0]["contact_id"]
 
     return create_draft_transfer(
@@ -1238,4 +1539,14 @@ def handle_chat_message(
         suggested_alias=suggested_alias,
         proxy=proxy,
         session_id=session_id,
+        gatekeeper_hook=gatekeeper_hook,
+        masked_message=(
+            f"{note_text} | {masked_ocr_text}" if masked_ocr_text else note_text
+        ),
+        tool_name=(
+            "parse_receipt_image"
+            if source_type == "OCR_RECEIPT"
+            else "create_draft_transfer"
+        ),
+        matched_contact_count=1 if contact_id is not None else 0,
     )

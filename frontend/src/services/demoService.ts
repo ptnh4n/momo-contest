@@ -42,6 +42,7 @@ export interface ChatApiResponse {
     kind: "CONTACT" | "CURRENCY_UNIT";
     options: ClarifyOption[];
   } | null;
+  gatekeeper_latency_ms?: number | null;
 }
 
 export interface ConfirmApiResponse {

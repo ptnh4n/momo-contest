@@ -9,13 +9,13 @@ import {
   Plus,
   Search,
   Shield,
-  ShieldCheck,
   Trash2,
   UserCheck,
   Users,
   Wallet,
   X,
 } from "lucide-react";
+import { SafePayLogo } from "@/components/SafePayLogo";
 import { cn } from "@/lib/utils";
 import type { ActiveTab, ChatSession, ShieldAuraState } from "@/types/chat";
 
@@ -69,7 +69,7 @@ function isSameDay(iso: string, refDateKey: string): boolean {
 
 const emptySubscribe = () => () => {};
 
-export function SidebarDock({
+export const SidebarDock = React.memo(function SidebarDock({
   activeTab,
   onSelectTab,
   sessions,
@@ -181,20 +181,13 @@ export function SidebarDock({
       {/* Brand Header */}
       <div className="flex items-center justify-between gap-2 px-1.5 pb-4">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="bubble-pill-primary flex size-9 shrink-0 items-center justify-center text-white">
-            <ShieldCheck className="size-4.5" />
-          </div>
+          <SafePayLogo size={38} />
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="text-sm font-extrabold tracking-tight text-white truncate">
-                SafePay Agent
-              </span>
-              <span className="rounded-full bg-[#D82D8B]/20 px-1.5 py-0.5 text-[9px] font-bold uppercase text-pink-200">
-                MoMo
-              </span>
-            </div>
+            <span className="block text-sm font-extrabold tracking-tight text-white truncate">
+              SafePay Agent
+            </span>
             <p className="text-[11px] text-slate-400 truncate">
-              Trợ lý thanh toán ví MoMo
+              Trợ lý thanh toán AI an toàn
             </p>
           </div>
         </div>
@@ -381,4 +374,4 @@ export function SidebarDock({
       </div>
     </aside>
   );
-}
+});

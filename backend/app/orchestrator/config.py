@@ -19,7 +19,7 @@ _DEFAULT_ENV_PATH = _BACKEND_DIR / ".env"
 
 DEFAULT_GEMINI_MODEL = "gemini-3.6-flash"
 DEFAULT_FALLBACK_MODELS: tuple[str, ...] = ("gemini-3.5-flash-lite",)
-DEFAULT_THINKING_LEVEL = "NONE"
+DEFAULT_THINKING_LEVEL = "MINIMAL"
 
 
 def load_backend_env(env_path: str | Path | None = None, *, force: bool = False) -> bool:
@@ -86,7 +86,12 @@ class OrchestratorConfig:
             raw_mode = "auto"
 
         raw_thinking = os.environ.get("GEMINI_THINKING_LEVEL", DEFAULT_THINKING_LEVEL).strip().upper()
-        thinking_level: str | None = raw_thinking if raw_thinking and raw_thinking != "NONE" else None
+        if raw_thinking in ("", "NONE", "OFF"):
+            thinking_level: str | None = "MINIMAL"
+        elif raw_thinking == "DEFAULT":
+            thinking_level = None
+        else:
+            thinking_level = raw_thinking
 
         model = os.environ.get("GEMINI_MODEL", DEFAULT_GEMINI_MODEL).strip() or DEFAULT_GEMINI_MODEL
 

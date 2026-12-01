@@ -631,7 +631,7 @@ class TestWalletEndpoints:
         # /health
         h = client.get("/health")
         assert h.status_code == 200
-        assert h.json() == {"status": "ok", "gatekeeper_loaded": False}
+        assert h.json() == {"status": "ok", "gatekeeper_loaded": True}
 
         # /api/wallet/state
         st = client.get(f"/api/wallet/state?user_id={DEMO_USER_ID}")
@@ -739,3 +739,120 @@ class TestDeterministicNaturalConversation:
         assert b2["decision"] == "REQUIRE_HITL"
         assert b2["draft"]["amount"] == 500_000
         assert b2["draft"]["recipient_name"] == "Nguyễn Văn Nam"
+
+    def test_math_question_not_misparsed_as_currency_or_minh(self, client):
+        res = client.post(
+            "/api/chat",
+            json={
+                "user_id": DEMO_USER_ID,
+                "intent_id": str(uuid4()),
+                "conversation_id": "det-math",
+                "message": "chỉ mình 1 + 3 bằng mấy",
+            },
+        )
+        assert res.status_code == 200
+        body = res.json()
+        assert body["decision"] == "CLARIFY"
+        assert body["draft"] is None
+        assert body["clarify_options"] is None
+
+    def test_two_turn_raw_phone_saves_new_contact_and_reuses_it(self, client):
+        r1 = client.post(
+            "/api/chat",
+            json={
+                "user_id": DEMO_USER_ID,
+                "intent_id": str(uuid4()),
+                "conversation_id": "det-kiet",
+                "message": "chuyển cho Kiệt 0981530964 MB Bank đi",
+            },
+        )
+        assert r1.status_code == 200
+        assert r1.json()["decision"] == "CLARIFY"
+
+        r2 = client.post(
+            "/api/chat",
+            json={
+                "user_id": DEMO_USER_ID,
+                "intent_id": str(uuid4()),
+                "conversation_id": "det-kiet",
+                "message": "100k",
+            },
+        )
+        assert r2.status_code == 200
+        b2 = r2.json()
+        assert b2["decision"] == "REQUIRE_HITL"
+        assert b2["draft"]["recipient_account"] == "0981530964"
+        assert b2["draft"]["bank_code"] == "MB"
+        assert b2["draft"]["suggested_alias"] == "Kiệt"
+        assert b2["draft"]["recipient_name"] == "Kiệt"
+
+        conf = client.post(
+            f"/api/drafts/{b2['draft']['tx_id']}/confirm",
+            json={"user_id": DEMO_USER_ID, "pin_code": DEMO_PIN, "save_alias": True},
+        )
+        assert conf.status_code == 200
+        assert conf.json()["alias_saved"] == "Kiệt"
+
+        r3 = client.post(
+            "/api/chat",
+            json={
+                "user_id": DEMO_USER_ID,
+                "intent_id": str(uuid4()),
+                "conversation_id": "det-kiet",
+                "message": "chuyển thêm cho Kiệt 50k đi",
+            },
+        )
+        assert r3.status_code == 200
+        b3 = r3.json()
+        assert b3["decision"] == "REQUIRE_HITL"
+        assert b3["draft"]["recipient_account"] == "0981530964"
+        assert b3["draft"]["recipient_name"] == "Kiệt"
+        assert b3["draft"]["amount"] == 50_000
+
+    def test_diacritic_mismatch_nam_100k_requires_confirmation_then_executes(self, client):
+        r1 = client.post(
+            "/api/chat",
+            json={
+                "user_id": DEMO_USER_ID,
+                "intent_id": str(uuid4()),
+                "conversation_id": "det-nam-fuzzy",
+                "message": "Năm 100k",
+            },
+        )
+        assert r1.status_code == 200
+        b1 = r1.json()
+        assert b1["decision"] == "CLARIFY"
+        assert b1["draft"] is None
+        assert "Nam" in b1["reply_text"]
+
+        r2 = client.post(
+            "/api/chat",
+            json={
+                "user_id": DEMO_USER_ID,
+                "intent_id": str(uuid4()),
+                "conversation_id": "det-nam-fuzzy",
+                "message": "Đồng ý",
+            },
+        )
+        assert r2.status_code == 200
+        b2 = r2.json()
+        assert b2["decision"] == "PASS_AUTO"
+        assert b2["draft"]["recipient_name"] == "Nguyễn Văn Nam"
+        assert b2["draft"]["amount"] == 100_000
+        assert b2["new_balance"] == 9_900_000
+
+    def test_existing_contact_raw_account_omits_suggested_alias(self, client):
+        res = client.post(
+            "/api/chat",
+            json={
+                "user_id": DEMO_USER_ID,
+                "intent_id": str(uuid4()),
+                "conversation_id": "det-existing-raw",
+                "message": "chuyển cho anh Nam 9001234567 MB Bank 200k",
+            },
+        )
+        assert res.status_code == 200
+        body = res.json()
+        assert body["decision"] == "REQUIRE_HITL"
+        assert body["draft"]["recipient_account"] == "9001234567"
+        assert body["draft"]["suggested_alias"] is None

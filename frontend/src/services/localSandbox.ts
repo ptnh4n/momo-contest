@@ -13,6 +13,8 @@ interface PendingSlot {
   contactId?: string;
   rawAcct?: string;
   bankCode?: string;
+  suggestedAlias?: string | null;
+  pendingConfirm?: boolean;
   sourceType: DraftObject["source_type"];
   note: string;
 }
@@ -33,6 +35,7 @@ interface SandboxState {
       contactId?: string;
       rawAcct?: string;
       bankCode?: string;
+      suggestedAlias?: string | null;
       sourceType: DraftObject["source_type"];
       note: string;
     }
@@ -191,39 +194,164 @@ function extractAmount(message: string): {
   return { status: "NOT_FOUND" };
 }
 
-function findMatchingContacts(query: string): ContactView[] {
-  const q = normalizeVi(query);
-  if (!q) return [];
-  return state.contacts.filter((c) => {
-    const full = normalizeVi(c.full_name);
-    if (q.includes(full) || (q.length >= 3 && full.includes(q))) return true;
-    return c.aliases.some((alias) => {
-      const na = normalizeVi(alias);
-      return q.includes(na) || (q.length >= 3 && na.includes(q));
+const KNOWN_BANKS = ["VCB", "TCB", "ACB", "BIDV", "VTB", "TPB", "VPB", "STB", "VIB", "MB", "MOMO"];
+const BANK_RE = new RegExp(`\\b(${KNOWN_BANKS.join("|")})\\b`, "i");
+const HONORIFIC_WORDS = new Set(["thang", "con", "anh", "chi", "em", "ong", "ba", "chu", "co", "bac", "sep"]);
+const SANDBOX_AFFIRMATIVE = new Set(["dong y", "ok", "oke", "okay", "xac nhan", "co", "dung", "dung roi", "chuan", "duyet", "chuyen di", "yes"]);
+const SANDBOX_NEGATIVE = new Set(["huy", "khong", "ko", "k", "thoi", "cancel", "no", "bo qua"]);
+
+function extractBankCode(message: string, fallback = "MB"): string {
+  const m = message.match(BANK_RE);
+  return m ? m[1].toUpperCase() : fallback;
+}
+
+function extractRecipientAlias(message: string): string | null {
+  const re = new RegExp(
+    `(?:cho|tới|toi|đến|den|trả|tra|gửi|gui)\\s+([^\\d,<]+?)(?=\\s*(?:stk|số\\s*tài\\s*khoản|tài\\s*khoản|\\d|<|ngân\\s*hàng|bank|\\b(?:${KNOWN_BANKS.join("|")})\\b|$))`,
+    "i"
+  );
+  const m = message.match(re);
+  if (!m) return null;
+  const cleaned = m[1]
+    .replace(/[\s,.;:-]+$/g, "")
+    .replace(/\s+(?:nhé|nhe|nha|đi|di|giúp|giup|với|voi)$/i, "")
+    .trim();
+  if (!cleaned || /^(?:stk|số\s+tài\s+khoản|tài\s+khoản)$/i.test(cleaned)) {
+    return null;
+  }
+  return cleaned;
+}
+
+function extractCleanCandidate(message: string): string {
+  return message
+    .replace(/\b\d{8,16}\b/g, " ")
+    .replace(/(?:\b\d+(?:[.,]\d+)?\s*(?:tr(?:iệu|ieu)?|k|nghìn|nghin|ngàn|ngan|vnđ|vnd|đồng|dong|đ|d)\b|\b\d{1,3}(?:[.,]\d{3})+\b|\b\d+\b)/gi, " ")
+    .replace(new RegExp(`\\b(${KNOWN_BANKS.join("|")}|ngân\\s*hàng|bank)\\b`, "gi"), " ")
+    .replace(/[,.;:!?]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function hasVietnameseDiacritics(s: string): boolean {
+  const nfc = s.trim().toLowerCase().normalize("NFC");
+  return normalizeVi(nfc) !== nfc;
+}
+
+function stripHonorificWords(s: string): string[] {
+  const words = s
+    .trim()
+    .toLowerCase()
+    .normalize("NFC")
+    .replace(/\s+/g, " ")
+    .split(" ")
+    .filter(Boolean);
+  if (words.length > 1 && HONORIFIC_WORDS.has(normalizeVi(words[0]))) {
+    return words.slice(1);
+  }
+  return words;
+}
+
+function isDiacriticCompatible(query: string, aliasRaw: string): boolean {
+  if (!hasVietnameseDiacritics(query)) {
+    return true;
+  }
+  const qWords = stripHonorificWords(query);
+  const aWords = stripHonorificWords(aliasRaw);
+  if (!qWords.length || !aWords.length) return true;
+
+  const qNorms = qWords.map(normalizeVi);
+  const aNorms = aWords.map(normalizeVi);
+
+  let pairs: [string, string][] | null = null;
+  if (aWords.length >= qWords.length) {
+    if (aNorms.slice(-qWords.length).join(" ") === qNorms.join(" ")) {
+      pairs = qWords.map((qw, idx) => [qw, aWords[aWords.length - qWords.length + idx]]);
+    } else if (aNorms.slice(0, qWords.length).join(" ") === qNorms.join(" ")) {
+      pairs = qWords.map((qw, idx) => [qw, aWords[idx]]);
+    }
+  }
+  if (pairs) {
+    return pairs.every(([qw, aw]) => (hasVietnameseDiacritics(qw) ? qw === aw : true));
+  }
+
+  for (let i = 0; i < qWords.length; i++) {
+    if (!hasVietnameseDiacritics(qWords[i])) continue;
+    const sameNorm = aWords.filter((_, idx) => aNorms[idx] === qNorms[i]);
+    if (sameNorm.length > 0 && !sameNorm.includes(qWords[i])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function findContactsWithFuzzy(rawMessageOrQuery: string): {
+  exact: ContactView[];
+  fuzzy: ContactView[];
+  queryUsed: string;
+} {
+  const extracted = extractRecipientAlias(rawMessageOrQuery);
+  const candidate = (extracted ?? extractCleanCandidate(rawMessageOrQuery)).trim();
+  const qNorm = normalizeVi(candidate);
+  const qCore = stripHonorificWords(candidate).map(normalizeVi).join(" ");
+  if (!qNorm) {
+    return { exact: [], fuzzy: [], queryUsed: "" };
+  }
+
+  const exact: ContactView[] = [];
+  const fuzzy: ContactView[] = [];
+
+  for (const c of state.contacts) {
+    const allLabels = [c.full_name, ...c.aliases];
+    const matchedNormLabels = allLabels.filter((lbl) => {
+      const lNorm = normalizeVi(lbl);
+      const lCore = stripHonorificWords(lbl).map(normalizeVi).join(" ");
+      return (
+        lNorm === qNorm ||
+        lNorm === qCore ||
+        lCore === qCore ||
+        lNorm.endsWith(` ${qCore}`)
+      );
     });
-  });
+    if (matchedNormLabels.length === 0) continue;
+
+    if (matchedNormLabels.some((lbl) => isDiacriticCompatible(candidate, lbl))) {
+      exact.push(c);
+    } else {
+      fuzzy.push(c);
+    }
+  }
+
+  return { exact, fuzzy, queryUsed: candidate };
+}
+
+function findMatchingContacts(query: string): ContactView[] {
+  return findContactsWithFuzzy(query).exact;
 }
 
 function getConversationalReply(norm: string): string | null {
   if (/^(?:xin\s+chao|chao(?:\s+(?:ban|bot|ai|em|anh|chi|ad|safepay|momo))?|hello|hi+|hey+|alo+)\b/.test(norm)) {
     return (
-      "Xin chào! Mình là SafePay Agent — trợ lý thanh toán ví MoMo thông minh. " +
-      "Mình có thể giúp bạn chuyển tiền theo tên/biệt danh hoặc STK, chia hóa đơn từ ảnh, " +
-      "và kiểm tra cảnh báo lừa đảo. Bạn muốn mình hỗ trợ gì hôm nay ạ?"
+      "Chào bạn! Mình là **SafePay Agent** — trợ lý thanh toán an toàn và thông minh của bạn.\n\n" +
+      "Mình có thể hỗ trợ bạn các công việc như:\n" +
+      "1. **Chuyển tiền nhanh:** Theo tên/biệt danh trong danh bạ (VD: `\"thằng Nam\"`, `\"sếp\"`) hoặc số tài khoản ngân hàng.\n" +
+      "2. **Quét & chia hóa đơn:** Tải ảnh hóa đơn lên để mình tự động đọc và tính tiền chia đều.\n" +
+      "3. **Tra cứu lịch sử giao dịch:** Kiểm tra các giao dịch gần đây của bạn.\n" +
+      "4. **Quản lý danh bạ & Bảo mật:** Lưu biệt danh cho số tài khoản và tự động kiểm tra cảnh báo lừa đảo trước khi chuyển tiền.\n\n" +
+      "Bạn cần mình hỗ trợ gì hôm nay?"
     );
   }
   if (/^(?:cam\s+on|thank(?:\s*you|s)?|tks|ty)\b/.test(norm)) {
     return "Không có chi ạ! Nếu bạn cần chuyển tiền, kiểm tra STK hay chia hóa đơn thì cứ nhắn mình nhé.";
   }
   if (/^(?:tam\s+biet|bye+|see\s+ya)\b/.test(norm)) {
-    return "Tạm biệt bạn! Khi nào cần giao dịch an toàn, cứ gọi SafePay Agent nhé.";
+    return "Tạm biệt bạn! Khi nào cần giao dịch an toàn, cứ gọi **SafePay Agent** nhé.";
   }
   if (/\b(?:ban\s+la\s+ai|ban\s+lam\s+duoc\s+gi|lam\s+duoc\s+gi|huong\s+dan|tro\s+giup|tinh\s+nang|bao\s+mat|help)\b/.test(norm)) {
     return (
-      "Mình là SafePay Agent! Mình có thể hỗ trợ bạn:\n" +
-      "• Chuyển tiền tự nhiên theo biệt danh (VD: 'Chuyển 500k cho thằng Nam') hoặc STK.\n" +
-      "• Tải ảnh hóa đơn để OCR tự động đọc và chia tiền nhóm.\n" +
-      "• Kiểm tra cảnh báo lừa đảo và bảo vệ 100% thông tin cá nhân (Zero-PII).\n" +
+      "Mình là **SafePay Agent**! Mình có thể hỗ trợ bạn:\n\n" +
+      "- **Chuyển tiền tự nhiên** theo biệt danh (VD: `Chuyển 500k cho thằng Nam`) hoặc số tài khoản.\n" +
+      "- **Tải ảnh hóa đơn** để OCR tự động đọc và chia tiền nhóm.\n" +
+      "- **Kiểm tra cảnh báo lừa đảo** và bảo vệ 100% thông tin cá nhân (`Zero-PII`).\n\n" +
       "Bạn muốn thử lệnh nào ngay bây giờ ạ?"
     );
   }
@@ -262,7 +390,7 @@ export async function sendSandboxChatMessage(
     };
   }
 ): Promise<ChatApiResponse> {
-  await new Promise((resolve) => setTimeout(resolve, 680));
+  await new Promise((resolve) => setTimeout(resolve, 150));
 
   const existing = state.intentResponses.get(intentId);
   if (existing) {
@@ -388,11 +516,39 @@ export async function sendSandboxChatMessage(
   }
 
   // Xử lý số tiền & ghép ngữ cảnh hội thoại nhiều lượt
+  const hasTransferVerb = /\b(?:chuyen|ck|gui|ban|tra|nop|dong|thanh\s*toan|chia)\b/.test(norm);
   let amount = options?.clarifyChoice?.amount ?? prior?.amount;
   let effectiveContactId = options?.clarifyChoice?.contact_id ?? prior?.contactId;
   let effectiveRawAcct = rawAcctMatch?.[0] ?? prior?.rawAcct;
   let effectiveContactQuery = prior?.contactQuery;
+  let effectiveBankCode = prior?.bankCode ?? extractBankCode(message, "MB");
+  let effectiveSuggestedAlias: string | null | undefined =
+    prior?.suggestedAlias ?? (rawAcctMatch ? extractRecipientAlias(message) : null);
   let effectiveNote = prior?.note ?? message;
+  let isFromSlot = false;
+
+  if (slot?.pendingConfirm) {
+    const cleanedReply = norm.replace(/[.!?,:;]+/g, " ").replace(/\s+/g, " ").trim();
+    if (SANDBOX_AFFIRMATIVE.has(cleanedReply) && slot.contactId && slot.amount != null) {
+      state.pendingSlots.delete(convKey);
+      amount = slot.amount;
+      effectiveContactId = slot.contactId;
+      effectiveNote = slot.note;
+      isFromSlot = true;
+    } else if (SANDBOX_NEGATIVE.has(cleanedReply)) {
+      state.pendingSlots.delete(convKey);
+      return {
+        reply_text: "Đã hủy yêu cầu nhé. Bạn cần mình hỗ trợ gì thêm không ạ?",
+        decision: "CLARIFY",
+        risk_score: 0.0,
+        xai_reasons: [],
+        draft: null,
+        clarify_options: null,
+      };
+    } else {
+      state.pendingSlots.delete(convKey);
+    }
+  }
 
   if (amount == null && options?.clarifyChoice?.contact_id) {
     const selected = state.contacts.find(
@@ -433,31 +589,53 @@ export async function sendSandboxChatMessage(
         };
       }
 
-      const inlineMatches = !rawAcctMatch ? findMatchingContacts(message) : [];
+      const contactLookup = !rawAcctMatch
+        ? findContactsWithFuzzy(message)
+        : { exact: [], fuzzy: [], queryUsed: "" };
+      const inlineMatches = contactLookup.exact;
       if (
         slot &&
+        !slot.pendingConfirm &&
         (parsed.status === "OK" || parsed.status === "AMBIGUOUS") &&
         !rawAcctMatch &&
         inlineMatches.length === 0 &&
+        contactLookup.fuzzy.length === 0 &&
         (slot.contactId || slot.rawAcct || slot.contactQuery)
       ) {
         state.pendingSlots.delete(convKey);
+        isFromSlot = true;
         effectiveContactId = slot.contactId;
         effectiveRawAcct = slot.rawAcct;
         effectiveContactQuery = slot.contactQuery;
+        effectiveBankCode = slot.bankCode ?? effectiveBankCode;
+        effectiveSuggestedAlias = slot.suggestedAlias ?? null;
         effectiveNote = slot.note;
       } else if (
         (parsed.status === "OK" || parsed.status === "AMBIGUOUS") &&
-        (rawAcctMatch || inlineMatches.length > 0)
+        (rawAcctMatch || inlineMatches.length > 0 || contactLookup.fuzzy.length > 0)
       ) {
         state.pendingSlots.delete(convKey);
       }
 
       if (parsed.status === "AMBIGUOUS" && parsed.bareNumber) {
+        if (!hasTransferVerb && !isFromSlot && !rawAcctMatch) {
+          return {
+            reply_text:
+              "Mình đang chạy ở Chế độ Mô phỏng Offline (chưa bật Gemini AI) nên chưa thể trò chuyện tự do. " +
+              "Bạn hãy bấm 'Chuyển sang Live Backend' ở thanh trên để trò chuyện với AI, hoặc nhập lệnh chuyển tiền nhé!",
+            decision: "CLARIFY",
+            risk_score: 0.0,
+            xai_reasons: [],
+            draft: null,
+            clarify_options: null,
+          };
+        }
         state.clarifyStore.set(intentId, {
           contactQuery: effectiveContactQuery ?? message,
           contactId: effectiveContactId,
           rawAcct: effectiveRawAcct,
+          bankCode: effectiveBankCode,
+          suggestedAlias: effectiveSuggestedAlias,
           sourceType: effectiveRawAcct ? "CHAT_RAW_ACCT" : "CHAT_CONTACT",
           note: effectiveNote,
         });
@@ -487,8 +665,9 @@ export async function sendSandboxChatMessage(
 
       if (parsed.status === "NOT_FOUND" || !parsed.amount) {
         const convoReply = getConversationalReply(norm);
-        if (slot?.amount != null && !convoReply) {
+        if (slot?.amount != null && !slot.pendingConfirm && !convoReply) {
           state.pendingSlots.delete(convKey);
+          isFromSlot = true;
           amount = slot.amount;
           effectiveNote = `${slot.note} (${message})`;
           effectiveContactQuery = message;
@@ -505,14 +684,12 @@ export async function sendSandboxChatMessage(
             };
           }
 
-          const hasTransferVerb = /\b(?:chuyen|ck|gui|ban|tra|nop|dong|thanh\s*toan)\b/.test(norm);
-          if (!hasTransferVerb && !rawAcctMatch && inlineMatches.length === 0) {
+          if (!hasTransferVerb && !rawAcctMatch && inlineMatches.length === 0 && contactLookup.fuzzy.length === 0) {
             state.pendingSlots.delete(convKey);
             return {
               reply_text:
-                "Mình là SafePay Agent, sẵn sàng hỗ trợ bạn giao dịch an toàn! " +
-                'Bạn có thể nhắn tự nhiên như "Chuyển 500k cho thằng Nam", tải ảnh hóa đơn để chia tiền, ' +
-                "hoặc hỏi mình về bất kỳ tính năng nào nhé.",
+                "Mình đang chạy ở Chế độ Mô phỏng Offline (chưa bật Gemini AI) nên chỉ xử lý các lệnh giao dịch ví. " +
+                'Bạn có thể bấm "Chuyển sang Live Backend" ở thanh trên để trò chuyện tự do với AI, hoặc nhắn lệnh như "Chuyển 500k cho thằng Nam" nhé!',
               decision: "CLARIFY",
               risk_score: 0.0,
               xai_reasons: [],
@@ -522,13 +699,17 @@ export async function sendSandboxChatMessage(
           }
 
           if (rawAcctMatch) {
+            const aliasHint = extractRecipientAlias(message);
+            const bankHint = extractBankCode(message, "MB");
             state.pendingSlots.set(convKey, {
               rawAcct: rawAcctMatch[0],
+              bankCode: bankHint,
+              suggestedAlias: aliasHint,
               sourceType: "CHAT_RAW_ACCT",
               note: message,
             });
             return {
-              reply_text: `Mình đã ghi nhận tài khoản ${maskAccount(rawAcctMatch[0])}. Bạn muốn chuyển bao nhiêu tiền ạ? (VD: 200k, 500.000đ)`,
+              reply_text: `Mình đã ghi nhận tài khoản ${maskAccount(rawAcctMatch[0])} (${bankHint}${aliasHint ? ` · ${aliasHint}` : ""}). Bạn muốn chuyển bao nhiêu tiền ạ? (VD: 200k, 500.000đ)`,
               decision: "CLARIFY",
               risk_score: 0.0,
               xai_reasons: [],
@@ -580,6 +761,25 @@ export async function sendSandboxChatMessage(
             };
           }
 
+          if (contactLookup.fuzzy.length === 1) {
+            const fc = contactLookup.fuzzy[0];
+            state.pendingSlots.set(convKey, {
+              contactId: fc.contact_id,
+              contactQuery: contactLookup.queryUsed,
+              bankCode: fc.bank_code,
+              sourceType: "CHAT_CONTACT",
+              note: message,
+            });
+            return {
+              reply_text: `Mình không tìm thấy '${contactLookup.queryUsed}' trong danh bạ. Ý bạn có phải là ${fc.full_name} (${fc.bank_code} ${maskAccount(fc.account_number)}) không? Nếu đúng, bạn nhắn kèm số tiền muốn chuyển nhé!`,
+              decision: "CLARIFY",
+              risk_score: 0.0,
+              xai_reasons: ["FUZZY_CONTACT_CONFIRMATION: Tên có dấu khác với danh bạ."],
+              draft: null,
+              clarify_options: null,
+            };
+          }
+
           return {
             reply_text:
               'Bạn muốn chuyển bao nhiêu tiền và gửi cho ai ạ? Bạn có thể nhắn ví dụ: "Chuyển 500k cho thằng Nam" hoặc kèm số tài khoản ngân hàng.',
@@ -608,7 +808,7 @@ export async function sendSandboxChatMessage(
     );
   } else if (!effectiveRawAcct) {
     const querySource = effectiveContactQuery ?? message;
-    const matches = findMatchingContacts(querySource);
+    const { exact: matches, fuzzy: fuzzyMatches, queryUsed } = findContactsWithFuzzy(querySource);
     if (matches.length >= 2) {
       state.clarifyStore.set(intentId, {
         amount,
@@ -634,6 +834,63 @@ export async function sendSandboxChatMessage(
       };
     }
     if (matches.length === 0) {
+      if (fuzzyMatches.length === 1) {
+        const fc = fuzzyMatches[0];
+        state.pendingSlots.set(convKey, {
+          amount,
+          contactId: fc.contact_id,
+          contactQuery: queryUsed,
+          bankCode: fc.bank_code,
+          pendingConfirm: true,
+          sourceType: "CHAT_CONTACT",
+          note: effectiveNote,
+        });
+        return {
+          reply_text:
+            `Mình không tìm thấy '${queryUsed}' trong danh bạ. ` +
+            `Ý bạn có phải muốn chuyển ${new Intl.NumberFormat("vi-VN").format(amount)} VNĐ cho ${fc.full_name} (${fc.bank_code} ${maskAccount(fc.account_number)}) không? ` +
+            "Nhắn 'Đồng ý' để tiếp tục nhé!",
+          decision: "CLARIFY",
+          risk_score: 0.0,
+          xai_reasons: ["FUZZY_CONTACT_CONFIRMATION: Tên có dấu khác với danh bạ, yêu cầu xác nhận."],
+          draft: null,
+          clarify_options: null,
+        };
+      }
+      if (fuzzyMatches.length >= 2) {
+        state.clarifyStore.set(intentId, {
+          amount,
+          contactQuery: querySource,
+          sourceType: "CHAT_CONTACT",
+          note: effectiveNote,
+        });
+        return {
+          reply_text: `Mình không tìm thấy chính xác '${queryUsed}' trong danh bạ. Bạn có muốn chọn một trong các người dưới đây không?`,
+          decision: "CLARIFY",
+          risk_score: 0.0,
+          xai_reasons: ["FUZZY_CONTACT_CONFIRMATION: Tên có dấu khác với danh bạ, yêu cầu chọn lại."],
+          draft: null,
+          clarify_options: {
+            kind: "CONTACT",
+            options: fuzzyMatches.map((m) => ({
+              label: `${m.full_name} — ${m.bank_code} ${maskAccount(m.account_number)}`,
+              contact_id: m.contact_id,
+            })),
+          },
+        };
+      }
+      if (!hasTransferVerb && !isFromSlot && !options?.clarifyChoice) {
+        return {
+          reply_text:
+            "Mình đang chạy ở Chế độ Mô phỏng Offline (chưa bật Gemini AI) nên chỉ xử lý các lệnh giao dịch ví. " +
+            "Bạn hãy bấm 'Chuyển sang Live Backend' ở thanh trên để trò chuyện tự do với AI nhé!",
+          decision: "CLARIFY",
+          risk_score: 0.0,
+          xai_reasons: [],
+          draft: null,
+          clarify_options: null,
+        };
+      }
       state.pendingSlots.set(convKey, {
         amount,
         sourceType: "CHAT_CONTACT",
@@ -650,16 +907,51 @@ export async function sendSandboxChatMessage(
         clarify_options: null,
       };
     }
+    if (!hasTransferVerb && !isFromSlot && !options?.clarifyChoice) {
+      const m = matches[0];
+      state.pendingSlots.set(convKey, {
+        amount,
+        contactId: m.contact_id,
+        contactQuery: queryUsed,
+        bankCode: m.bank_code,
+        pendingConfirm: true,
+        sourceType: "CHAT_CONTACT",
+        note: effectiveNote,
+      });
+      return {
+        reply_text:
+          `Bạn muốn chuyển ${new Intl.NumberFormat("vi-VN").format(amount)} VNĐ cho ${m.full_name} (${m.bank_code} ${maskAccount(m.account_number)}) đúng không ạ? ` +
+          "Nhắn 'Đồng ý' để tiếp tục nhé!",
+        decision: "CLARIFY",
+        risk_score: 0.0,
+        xai_reasons: ["TRANSFER_INTENT_CONFIRMATION: Câu rút gọn không có từ khóa chuyển tiền, yêu cầu xác nhận nhanh."],
+        draft: null,
+        clarify_options: null,
+      };
+    }
     chosenContact = matches[0];
+  }
+
+  // Nếu gửi STK thô đã có sẵn trong danh bạ Sandbox -> gắn vào contact đó
+  const existingRawContact =
+    !chosenContact && effectiveRawAcct
+      ? state.contacts.find(
+          (c) =>
+            c.account_number === effectiveRawAcct &&
+            c.bank_code.toUpperCase() === effectiveBankCode.toUpperCase()
+        )
+      : undefined;
+  if (existingRawContact) {
+    chosenContact = existingRawContact;
   }
 
   const recipientName = chosenContact
     ? chosenContact.full_name
-    : "Tài khoản nhận trực tiếp";
+    : effectiveSuggestedAlias || "Tài khoản nhận trực tiếp";
   const recipientAcct = chosenContact
     ? chosenContact.account_number
     : effectiveRawAcct ?? "9009998888";
-  const bankCode = chosenContact ? chosenContact.bank_code : "MB";
+  const bankCode = chosenContact ? chosenContact.bank_code : effectiveBankCode;
   const isTrusted = chosenContact?.trust_level === "TRUSTED";
   const canAutoPass =
     isTrusted &&
@@ -675,8 +967,8 @@ export async function sendSandboxChatMessage(
     bank_code: bankCode,
     amount,
     note: effectiveNote,
-    source_type: effectiveRawAcct ? "CHAT_RAW_ACCT" : "CHAT_CONTACT",
-    suggested_alias: null,
+    source_type: effectiveRawAcct && !existingRawContact ? "CHAT_RAW_ACCT" : "CHAT_CONTACT",
+    suggested_alias: effectiveRawAcct && !existingRawContact ? (effectiveSuggestedAlias ?? null) : null,
     status: canAutoPass ? "COMPLETED" : "DRAFT",
   };
 
@@ -727,7 +1019,7 @@ export async function confirmSandboxDraft(
   pinCode: string,
   saveAlias = false
 ): Promise<ConfirmApiResponse> {
-  await new Promise((resolve) => setTimeout(resolve, 260));
+  await new Promise((resolve) => setTimeout(resolve, 80));
   const draft = state.drafts.get(txId);
   if (!draft) {
     throw new Error("Không tìm thấy bản nháp giao dịch.");
@@ -765,8 +1057,31 @@ export async function confirmSandboxDraft(
 
   const aliasSaved =
     saveAlias && draft.source_type !== "OCR_RECEIPT" && draft.suggested_alias
-      ? draft.suggested_alias
+      ? draft.suggested_alias.trim()
       : null;
+
+  if (aliasSaved) {
+    const existing = state.contacts.find(
+      (c) =>
+        c.account_number === draft.recipient_account &&
+        c.bank_code.toUpperCase() === draft.bank_code.toUpperCase()
+    );
+    if (existing) {
+      const aliasNorm = normalizeVi(aliasSaved);
+      if (!existing.aliases.some((a) => normalizeVi(a) === aliasNorm)) {
+        existing.aliases.push(aliasSaved);
+      }
+    } else {
+      state.contacts.push({
+        contact_id: `C_sim_${Math.random().toString(36).slice(2, 8)}`,
+        full_name: aliasSaved,
+        bank_code: draft.bank_code,
+        account_number: draft.recipient_account,
+        trust_level: "NEW",
+        aliases: [aliasSaved],
+      });
+    }
+  }
 
   return {
     status: "COMPLETED",
@@ -779,7 +1094,7 @@ export async function confirmSandboxDraft(
 export async function cancelSandboxDraft(
   txId: string
 ): Promise<{ status: "CANCELLED"; tx_id: string }> {
-  await new Promise((resolve) => setTimeout(resolve, 180));
+  await new Promise((resolve) => setTimeout(resolve, 80));
   const draft = state.drafts.get(txId);
   if (draft && draft.status === "DRAFT") {
     draft.status = "CANCELLED";

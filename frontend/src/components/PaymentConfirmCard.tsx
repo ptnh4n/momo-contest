@@ -24,6 +24,7 @@ export interface PaymentConfirmCardProps {
   walletSource?: WalletSourceId;
   riskScore?: number;
   xaiReasons?: string[];
+  gatekeeperLatencyMs?: number | null;
   onConfirmClick: (draft: DraftObject) => void;
   onCancelClick?: (draft: DraftObject) => void;
   onConfirmHoverChange?: (hovered: boolean) => void;
@@ -71,11 +72,12 @@ function getSourceLabel(sourceType: SourceType): string {
  * Render trực tiếp dữ liệu thô từ object Draft DB (recipient_name, recipient_account,
  * bank_code, amount, status), không lồng card trong card.
  */
-export function PaymentConfirmCard({
+export const PaymentConfirmCard = React.memo(function PaymentConfirmCard({
   draft,
   walletSource = "momo",
   riskScore = 0.02,
   xaiReasons = [],
+  gatekeeperLatencyMs = null,
   onConfirmClick,
   onCancelClick,
   onConfirmHoverChange,
@@ -134,7 +136,10 @@ export function PaymentConfirmCard({
       : "aura-idle";
 
   const showDetailedReasons =
-    xaiReasons.length > 0 && (isBlocked || draft.source_type === "OCR_RECEIPT");
+    xaiReasons.length > 0 &&
+    (isBlocked ||
+      draft.source_type === "OCR_RECEIPT" ||
+      xaiReasons.some((r) => r.startsWith("GATEKEEPER_")));
 
   return (
     <motion.div
@@ -202,26 +207,33 @@ export function PaymentConfirmCard({
               </div>
             </div>
 
-            <span
-              className={cn(
-                "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold",
-                isBlocked
-                  ? "bg-amber-500/15 text-amber-200"
-                  : "bg-emerald-500/15 text-emerald-200"
+            <div className="flex flex-wrap items-center gap-1.5">
+              {gatekeeperLatencyMs != null && (
+                <span className="inline-flex items-center rounded-full bg-white/[0.06] px-2 py-1 font-mono text-[10px] font-medium text-pink-200">
+                  ONNX · {gatekeeperLatencyMs.toFixed(1)}ms
+                </span>
               )}
-            >
-              {isBlocked ? (
-                <>
-                  <ShieldAlert className="size-3.5" />
-                  Rủi ro {Math.round(riskScore * 100)}%
-                </>
-              ) : (
-                <>
-                  <ShieldCheck className="size-3.5" />
-                  An toàn {safetyPct}%
-                </>
-              )}
-            </span>
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold",
+                  isBlocked
+                    ? "bg-amber-500/15 text-amber-200"
+                    : "bg-emerald-500/15 text-emerald-200"
+                )}
+              >
+                {isBlocked ? (
+                  <>
+                    <ShieldAlert className="size-3.5" />
+                    Rủi ro {Math.round(riskScore * 100)}%
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck className="size-3.5" />
+                    An toàn {safetyPct}%
+                  </>
+                )}
+              </span>
+            </div>
           </div>
 
           {/* Clean Hairline Rows */}
@@ -369,4 +381,4 @@ export function PaymentConfirmCard({
       </div>
     </motion.div>
   );
-}
+});

@@ -26,13 +26,15 @@ export interface RightVaultPanelProps {
   onWalletChange: (id: WalletSourceId) => void;
   auraState: ShieldAuraState;
   gatekeeperLoaded: boolean;
+  lastGatekeeperLatencyMs?: number | null;
   isLoading: boolean;
+  reducedEffects?: boolean;
   onViewAllTransactions: () => void;
 }
 
 const DAILY_SBV_LIMIT = 20_000_000;
 
-export function RightVaultPanel({
+export const RightVaultPanel = React.memo(function RightVaultPanel({
   balance,
   dailyTransferred,
   autoApproveLimit,
@@ -41,7 +43,9 @@ export function RightVaultPanel({
   onWalletChange,
   auraState,
   gatekeeperLoaded,
+  lastGatekeeperLatencyMs,
   isLoading,
+  reducedEffects = false,
   onViewAllTransactions,
 }: RightVaultPanelProps) {
   const securityScore =
@@ -78,6 +82,7 @@ export function RightVaultPanel({
           onWalletChange={onWalletChange}
           auraState={auraState}
           isLoading={isLoading}
+          reducedEffects={reducedEffects}
         />
 
         {/* Flat AI Shield Telemetry Section (no outer card frame) */}
@@ -153,7 +158,11 @@ export function RightVaultPanel({
                 <span className="text-slate-400">Gatekeeper AI</span>
                 <span className="inline-flex items-center gap-1 font-semibold text-pink-200">
                   <ShieldCheck className="size-3" />
-                  {gatekeeperLoaded ? "ONNX Active" : "Sẵn sàng"}
+                  {gatekeeperLoaded
+                    ? lastGatekeeperLatencyMs != null
+                      ? `ONNX Active · ${lastGatekeeperLatencyMs.toFixed(1)}ms`
+                      : "ONNX Active"
+                    : "Sẵn sàng"}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
@@ -262,4 +271,4 @@ export function RightVaultPanel({
       </div>
     </aside>
   );
-}
+});
