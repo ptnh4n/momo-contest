@@ -132,21 +132,18 @@ def evaluate_hard_guardrails(
     *,
     balance: int,
     daily_transferred: int,
-    auto_approve_limit: int,
     amount: int,
     recipient_account: str,
     bank_code: str,
     source_type: SourceType,
-    trust_level: str | None,
 ) -> GuardrailEvaluation:
     """
     Đánh giá các lớp bảo vệ cứng theo thứ tự ưu tiên tuyệt đối:
     1. Hard Veto Blacklist -> BLOCK_ANOMALY (phủ quyết mọi luật khác).
     2. Kiểm tra số dư (amount > balance -> đánh dấu insufficient_balance).
-    3. Luật OCR_ALWAYS_HITL -> tối thiểu REQUIRE_HITL.
+    3. Luật OCR_ALWAYS_HITL -> bắt buộc REQUIRE_HITL.
     4. Ngưỡng NHNN (> 10tr/lần hoặc daily + amount > 20tr/ngày) -> bắt buộc REQUIRE_HITL.
-    5. Hạn mức ủy quyền tự động (<= auto_approve_limit & TRUSTED & non-OCR) -> PASS_AUTO,
-       ngược lại -> REQUIRE_HITL.
+    5. Mọi giao dịch chuyển tiền hợp lệ còn lại -> bắt buộc REQUIRE_HITL (không tự duyệt ngầm).
     """
     if amount <= 0:
         raise ValueError("Số tiền giao dịch phải lớn hơn 0 VNĐ.")
@@ -202,21 +199,10 @@ def evaluate_hard_guardrails(
             xai_reasons=reasons,
         )
 
-    # Kiểm tra điều kiện PASS_AUTO: danh bạ TRUSTED + số tiền <= auto_approve_limit
-    if trust_level == "TRUSTED" and amount <= auto_approve_limit:
-        return GuardrailEvaluation(
-            decision="PASS_AUTO",
-            risk_score=0.05,
-            xai_reasons=[],
-        )
-
-    if trust_level != "TRUSTED":
-        reasons.append("RECIPIENT_NOT_TRUSTED: Người nhận chưa ở mức tin cậy TRUSTED, yêu cầu xác thực PIN.")
-    if amount > auto_approve_limit:
-        reasons.append("EXCEEDS_AUTO_APPROVE_LIMIT: Số tiền vượt hạn mức tự duyệt, yêu cầu xác thực PIN.")
-
     return GuardrailEvaluation(
         decision="REQUIRE_HITL",
-        risk_score=0.25,
-        xai_reasons=reasons,
+        risk_score=0.15,
+        xai_reasons=[
+            "HITL_REQUIRED: Mọi lệnh chuyển tiền đều yêu cầu xác thực PIN trước khi thực thi."
+        ],
     )

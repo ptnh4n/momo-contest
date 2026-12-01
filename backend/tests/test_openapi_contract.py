@@ -5,8 +5,8 @@ Kiểm tra hợp đồng OpenAPI theo tutorial.md mục 4 & 5:
   [x] File parse được (JSON hợp lệ)
   [x] Có đúng 6 thao tác và đúng path/method
   [x] Mọi $ref đều phân giải được, không ref mồ côi
-  [x] Các trường tiền là integer (amount, new_balance, balance, daily_transferred, auto_approve_limit)
-  [x] Enum Decision/SourceType/DraftStatus/TrustLevel khớp CHECK trong schema.sql
+  [x] Các trường tiền là integer (amount, new_balance, balance, daily_transferred)
+  [x] Enum Decision/SourceType/DraftStatus khớp CHECK trong schema.sql
   [x] DraftView có suggested_alias
   [x] ChatRequest có intent_id, user_id, message trong required
   [x] openapi-spec-validator nếu có (bỏ qua nếu không)
@@ -204,7 +204,6 @@ MONEY_FIELDS = [
     ("ChatResponse",     "new_balance"),  # ["integer", "null"]
     ("WalletState",      "balance"),
     ("WalletState",      "daily_transferred"),
-    ("WalletState",      "auto_approve_limit"),
 ]
 
 
@@ -282,15 +281,13 @@ class TestEnumConsistency:
             f"DraftStatus enum mâu thuẫn!\nOpenAPI: {openapi_vals}\nSQL:    {sql_vals}"
         )
 
-    def test_trust_level_enum_matches_sql(self, spec, schema_sql):
-        openapi_vals = self._get_openapi_enum(spec, "TrustLevel")
-        sql_vals = _extract_sql_enum(
-            schema_sql,
-            r"trust_level\s+IN\s*\(([^)]+)\)"
-        )
-        assert openapi_vals == sql_vals, (
-            f"TrustLevel enum mâu thuẫn!\nOpenAPI: {openapi_vals}\nSQL:    {sql_vals}"
-        )
+    def test_trust_level_removed_from_openapi_and_sql(self, spec, schema_sql):
+        schemas = spec["components"]["schemas"]
+        assert "TrustLevel" not in schemas
+        assert "trust_level" not in schemas["ContactView"]["properties"]
+        assert "auto_approve_limit" not in schemas["WalletState"]["properties"]
+        assert "trust_level" not in schema_sql
+        assert "auto_approve_limit" not in schema_sql
 
 
 # ---------------------------------------------------------------------------
@@ -346,7 +343,7 @@ class TestKeyFields:
     def test_wallet_state_required_fields(self, spec):
         schemas = spec["components"]["schemas"]
         required = schemas["WalletState"].get("required", [])
-        for field in ("balance", "daily_transferred", "auto_approve_limit", "contacts", "recent_transactions"):
+        for field in ("balance", "daily_transferred", "contacts", "recent_transactions"):
             assert field in required, f"WalletState thiếu '{field}' trong required"
 
 

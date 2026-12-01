@@ -183,10 +183,8 @@ class OnnxGatekeeperHook:
                         tabular_payload={
                             "amount": 50_000,
                             "balance": 10_000_000,
-                            "auto_approve_limit": 100_000,
                             "daily_transferred": 0,
                             "contact_id": "C_001",
-                            "trust_level": "TRUSTED",
                             "recipient_transfer_count": 1,
                             "matched_contact_count": 1,
                             "vn_local_hour": 12,

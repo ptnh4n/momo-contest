@@ -16,7 +16,7 @@ COPY ml/gatekeeper/tokenizer/safepay_spm.model ml/gatekeeper/tokenizer/safepay_s
 COPY ml/gatekeeper/tokenizer/tokenizer_config.json ml/gatekeeper/tokenizer/tokenizer_config.json
 RUN mkdir -p /data
 EXPOSE 8000
-CMD ["python", "-m", "uvicorn", "app.wallet.api:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "python -m uvicorn app.wallet.api:app --host 0.0.0.0 --port ${PORT:-8000}"]
 
 FROM node:24-bookworm-slim AS frontend
 WORKDIR /srv/safepay

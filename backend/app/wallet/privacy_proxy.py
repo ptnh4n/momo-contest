@@ -9,7 +9,7 @@ và khóa đầu ra Zero-PII cho tool `lookup_contact`.
   * Số CCCD (12 chữ số) -> <CCCD_k>
 - Bảng ánh xạ (mapping table) chỉ lưu tạm trong RAM theo phiên với TTL mặc định 5 phút (300s).
 - Tool `lookup_contact` khóa cứng đầu ra Zero-PII: chỉ trả các trường được phép
-  (`contact_id`, `alias`, `bank_code`, `masked_acct` dạng `****789`, `trust_level`),
+  (`contact_id`, `alias`, `bank_code`, `masked_acct` dạng `****789`),
   tuyệt đối không để lọt STK/SĐT/CCCD thật.
 """
 
@@ -48,7 +48,7 @@ _MASKED_ACCT_RE = re.compile(r"^\*{4}.{1,3}$")
 _RAW_PII_LEAK_RE = re.compile(r"(?<!\d)(?:0[35789]\d{8}|\d{8,16})(?!\d)")
 
 ALLOWED_ZERO_PII_KEYS = frozenset(
-    {"contact_id", "alias", "bank_code", "masked_acct", "trust_level"}
+    {"contact_id", "alias", "bank_code", "masked_acct"}
 )
 
 
@@ -269,7 +269,6 @@ def lookup_contact_with_fuzzy(conn: sqlite3.Connection, owner_id: str, query: st
             "alias": _sanitize_alias_no_pii(str(item["alias"])),
             "bank_code": str(item["bank_code"]),
             "masked_acct": _mask_account_tail(str(item["masked_acct"])),
-            "trust_level": str(item["trust_level"]),
         }
         assert set(locked_item.keys()) == ALLOWED_ZERO_PII_KEYS
         assert _MASKED_ACCT_RE.match(locked_item["masked_acct"])
@@ -293,7 +292,7 @@ def lookup_contact(conn: sqlite3.Connection, owner_id: str, query: str) -> dict:
     Tra cứu danh bạ nội bộ. Tool sẽ lọc các trường trước khi trả cho LLM.
 
     Khóa cứng đầu ra theo chuẩn Zero-PII:
-    - Chỉ giữ đúng whitelist key: contact_id, alias, bank_code, masked_acct, trust_level.
+    - Chỉ giữ đúng whitelist key: contact_id, alias, bank_code, masked_acct.
     - `masked_acct` bắt buộc dạng `****xxx` (3 số cuối).
     - Chặn/ẩn mọi chuỗi số PII (8-16 số, SĐT VN) nếu có trong alias.
     - Tuyệt đối KHÔNG trả account_number đầy đủ, full_name, SĐT, số dư.

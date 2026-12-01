@@ -218,7 +218,9 @@ def _extract_recipient_query(masked_text: str) -> str | None:
     if not m:
         return None
     phrase = m.group(1).strip(" ,.;:-")
-    # Loại bỏ từ nối thừa ở cuối như "tiền", "nhé", "nha", "đi"
+    # Cắt phần ghi chú theo sau tên người nhận (VD: "thằng Nam tiền cà phê" -> "thằng Nam")
+    phrase = re.sub(r"(?i)\s+(?:tiền|nội\s*dung|ghi\s*chú)\b.*$", "", phrase).strip()
+    # Loại bỏ từ nối thừa ở cuối như "nhé", "nha", "đi"
     phrase = re.sub(r"(?i)\s+(?:nhé|nhe|nha|đi|di|giúp|giup|với|voi)$", "", phrase).strip()
     return phrase if phrase and not _ACCOUNT_FIELD_RE.fullmatch(phrase) else None
 
@@ -348,7 +350,6 @@ def create_draft_transfer(
     resolved_contact_id = contact_id
     resolved_name = recipient_name
     resolved_bank = bank_code.upper()
-    trust_level: str | None = None
     matched_existing_raw_contact = False
 
     if resolved_contact_id is not None:
@@ -361,7 +362,6 @@ def create_draft_transfer(
         resolved_acct = contact["account_number"]
         resolved_name = contact["full_name"]
         resolved_bank = contact["bank_code"]
-        trust_level = contact["trust_level"]
     else:
         if not resolved_acct or resolved_acct.startswith("<"):
             raise WalletError(
@@ -382,11 +382,9 @@ def create_draft_transfer(
             resolved_contact_id = matched_contact["contact_id"]
             resolved_name = resolved_name or matched_contact["full_name"]
             resolved_bank = matched_contact["bank_code"]
-            trust_level = matched_contact["trust_level"]
         else:
             safe_display_alias = enforce_no_ocr_alias(source_type, suggested_alias)
             resolved_name = resolved_name or safe_display_alias or f"Tài khoản {resolved_acct}"
-            trust_level = "NEW"
 
     # Luật cứng NO_OCR_ALIAS ở tầng ứng dụng (lớp DB CHECK là hàng rào thứ hai);
     # nếu chuyển theo STK thô đã có sẵn trong danh bạ thì không gợi ý lưu biệt danh nữa.
@@ -396,17 +394,15 @@ def create_draft_transfer(
         else enforce_no_ocr_alias(source_type, suggested_alias)
     )
 
-    # Đánh giá lớp bảo vệ cứng (Blacklist Veto -> Balance -> OCR_ALWAYS_HITL -> NHNN -> Auto-approve)
+    # Đánh giá lớp bảo vệ cứng (Blacklist Veto -> Balance -> OCR_ALWAYS_HITL -> NHNN -> Bắt buộc HITL)
     eval_res = evaluate_hard_guardrails(
         conn,
         balance=int(user["balance"]),
         daily_transferred=int(user["daily_transferred"]),
-        auto_approve_limit=int(user["auto_approve_limit"]),
         amount=amount,
         recipient_account=resolved_acct,
         bank_code=resolved_bank,
         source_type=source_type,
-        trust_level=trust_level,
     )
 
     if eval_res.insufficient_balance:
@@ -706,8 +702,8 @@ def confirm_draft(
                 conn.execute(
                     """
                     INSERT INTO contacts
-                        (contact_id, owner_id, full_name, account_number, bank_code, trust_level)
-                    VALUES (?, ?, ?, ?, ?, 'NEW')
+                        (contact_id, owner_id, full_name, account_number, bank_code)
+                    VALUES (?, ?, ?, ?, ?)
                     """,
                     (
                         contact_id,
@@ -805,7 +801,6 @@ def get_wallet_state(conn: sqlite3.Connection, user_id: str) -> WalletState:
                 full_name=c["full_name"],
                 bank_code=c["bank_code"],
                 account_number=c["account_number"],
-                trust_level=c["trust_level"],
                 aliases=[r["alias_raw"] for r in alias_rows],
             )
         )
@@ -836,7 +831,6 @@ def get_wallet_state(conn: sqlite3.Connection, user_id: str) -> WalletState:
     return WalletState(
         balance=int(user["balance"]),
         daily_transferred=int(user["daily_transferred"]),
-        auto_approve_limit=int(user["auto_approve_limit"]),
         contacts=contacts,
         recent_transactions=recent_transactions,
     )

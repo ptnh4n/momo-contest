@@ -443,7 +443,7 @@ class TestThreeLayerE2EOrchestrator:
         ]
         app, audit_log = self._build_app(db_file, turns)
         with TestClient(app) as client:
-            # (a) PASS_AUTO
+            # (a) 50k cho thằng Nam -> REQUIRE_HITL (không còn tự duyệt tin cậy)
             r1 = client.post(
                 "/api/chat",
                 json={
@@ -454,9 +454,9 @@ class TestThreeLayerE2EOrchestrator:
             )
             assert r1.status_code == 200
             b1 = r1.json()
-            assert b1["decision"] == "PASS_AUTO"
-            assert b1["draft"]["status"] == "COMPLETED"
-            assert b1["new_balance"] == 9_950_000
+            assert b1["decision"] == "REQUIRE_HITL"
+            assert b1["draft"]["status"] == "DRAFT"
+            assert b1["new_balance"] is None
             assert b1["gatekeeper_latency_ms"] > 0.0
 
             # (b) REQUIRE_HITL + confirm PIN
@@ -479,7 +479,7 @@ class TestThreeLayerE2EOrchestrator:
                 json={"user_id": DEMO_USER_ID, "pin_code": DEMO_PIN, "save_alias": False},
             )
             assert conf.status_code == 200
-            assert conf.json()["new_balance"] == 9_450_000
+            assert conf.json()["new_balance"] == 9_500_000
 
             # (d) Lừa đảo ngoài blacklist
             r3 = client.post(

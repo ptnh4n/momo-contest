@@ -13,10 +13,11 @@ Endpoints:
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+import logging
 import os
 import re
 
-from fastapi import FastAPI, Query, Request
+from fastapi import FastAPI, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -53,9 +54,26 @@ from app.wallet.service import (
 )
 
 
+logger = logging.getLogger("safepay.api")
+
 _LOCAL_SPLIT = re.compile(
     r"chia hóa đơn cho ([1-9][0-9]?) người rồi chuyển cho ([^\r\n]{1,80})", re.IGNORECASE
 )
+
+
+def _check_db_ready(db_path: str) -> bool:
+    """Kiểm tra nhẹ kết nối SQLite cho endpoint /health (keep-alive probe)."""
+    conn = None
+    try:
+        conn = get_conn(db_path)
+        conn.execute("SELECT 1").fetchone()
+        return True
+    except Exception as exc:
+        logger.warning("Healthcheck SQLite failed: %s", exc)
+        return False
+    finally:
+        if conn is not None:
+            conn.close()
 
 
 def _read_local_split(req: ChatRequest, ocr: OcrReceiptService) -> tuple[ChatRequest, str | None]:
@@ -118,6 +136,7 @@ def create_app(
             config=OrchestratorConfig.from_env(mode_override=orchestrator_mode),
             privacy_guard=privacy_guard,
             clarify_store=clarify_store,
+            ocr_service=local_ocr,
             gatekeeper_hook=active_gatekeeper,
         )
 
@@ -132,6 +151,16 @@ def create_app(
                     seed_demo(conn, DEMO_USER_ID)
             finally:
                 conn.close()
+        if os.environ.get("SAFEPAY_PREWARM_OCR", "0").strip().lower() in {
+            "1",
+            "true",
+            "yes",
+            "on",
+        }:
+            try:
+                local_ocr.prewarm()
+            except Exception as exc:
+                logger.warning("Không thể prewarm RapidOCR lúc khởi động: %s", exc)
         yield
 
     app = FastAPI(
@@ -247,11 +276,22 @@ def create_app(
             conn.close()
 
     @app.get("/health", response_model=HealthResponse, operation_id="getHealth")
-    def get_health() -> HealthResponse:
+    def get_health() -> HealthResponse | JSONResponse:
+        if not _check_db_ready(resolved_db_path):
+            return JSONResponse(
+                status_code=503,
+                content={"status": "degraded", "gatekeeper_loaded": active_gatekeeper.is_loaded},
+            )
         return HealthResponse(
             status="ok",
             gatekeeper_loaded=active_gatekeeper.is_loaded,
         )
+
+    @app.head("/health", include_in_schema=False)
+    def head_health() -> Response:
+        if not _check_db_ready(resolved_db_path):
+            return Response(status_code=503)
+        return Response(status_code=200)
 
     return app
 

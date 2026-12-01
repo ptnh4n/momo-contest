@@ -28,7 +28,6 @@ export interface AccountModalProps {
   onOpenChange: (open: boolean) => void;
   balance: number | null;
   dailyTransferred: number;
-  autoApproveLimit: number;
   isDemoOfflineMode: boolean;
   onToggleDemoOfflineMode: (enabled: boolean) => void;
   reducedEffects?: boolean;
@@ -43,7 +42,6 @@ export function AccountModal({
   onOpenChange,
   balance,
   dailyTransferred,
-  autoApproveLimit,
   isDemoOfflineMode,
   onToggleDemoOfflineMode,
   reducedEffects = true,
@@ -111,9 +109,9 @@ export function AccountModal({
               </span>
             </div>
             <div className="flex items-center justify-between py-2">
-              <span className="text-slate-400">Hạn mức tự duyệt tin cậy</span>
+              <span className="text-slate-400">Chính sách xác thực</span>
               <span className="font-mono font-semibold text-pink-200">
-                {formatVnd(autoApproveLimit)}
+                Bắt buộc PIN (100%)
               </span>
             </div>
             <div className="flex items-center justify-between py-2">

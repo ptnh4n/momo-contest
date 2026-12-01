@@ -11,7 +11,6 @@ from pydantic import BaseModel, Field
 Decision = Literal["PASS_AUTO", "REQUIRE_HITL", "CLARIFY", "BLOCK_ANOMALY"]
 SourceType = Literal["CHAT_CONTACT", "CHAT_RAW_ACCT", "OCR_RECEIPT"]
 DraftStatus = Literal["DRAFT", "COMPLETED", "CANCELLED", "BLOCKED"]
-TrustLevel = Literal["NEW", "TRUSTED"]
 ErrorCode = Literal[
     "INVALID_PIN",
     "NOT_FOUND",
@@ -98,7 +97,6 @@ class ContactView(BaseModel):
     full_name: str
     bank_code: str
     account_number: str
-    trust_level: TrustLevel
     aliases: list[str]
 
 
@@ -114,7 +112,6 @@ class TransactionView(BaseModel):
 class WalletState(BaseModel):
     balance: int
     daily_transferred: int
-    auto_approve_limit: int
     contacts: list[ContactView]
     recent_transactions: list[TransactionView]
 

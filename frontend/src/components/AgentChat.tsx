@@ -28,7 +28,11 @@ import { MarkdownMessage } from "@/components/MarkdownMessage";
 import { PaymentConfirmCard, formatVnd } from "@/components/PaymentConfirmCard";
 import { SafePayLogo } from "@/components/SafePayLogo";
 import { cn } from "@/lib/utils";
-import type { ClarifyOption, DraftObject } from "@/services/demoService";
+import {
+  API_BASE_URL,
+  type ClarifyOption,
+  type DraftObject,
+} from "@/services/demoService";
 import type {
   ChatItem,
   ChatSession,
@@ -97,7 +101,7 @@ const QUICK_ACTIONS: QuickActionPill[] = [
     getCommand: () => "Chuyển 2 triệu tới STK 0000000001 MB",
   },
   {
-    label: "Chuyển nhanh 50k cho sếp",
+    label: "Chuyển 50k cho sếp",
     getCommand: () => "Chuyển 50k cho sếp",
   },
 ];
@@ -501,8 +505,9 @@ export const AgentChat = React.memo(function AgentChat({
             <WifiOff className="size-4 shrink-0 text-amber-300" />
             <span>
               Chưa kết nối được Live Backend (
-              <code className="font-mono">localhost:8000</code>). Bật mô phỏng
-              để trải nghiệm ngay.
+              <code className="font-mono">{API_BASE_URL}</code>) — máy chủ có
+              thể đang khởi động. Bấm Thử lại hoặc bật mô phỏng để trải nghiệm
+              ngay.
             </span>
           </div>
           <div className="flex items-center gap-2">

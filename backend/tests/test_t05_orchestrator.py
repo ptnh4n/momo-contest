@@ -637,7 +637,7 @@ class TestEndToEndOrchestratorFlows:
             ).fetchone()[0]
             assert cnt_before == 0
 
-            # Turn 2: Đồng ý -> ghi contacts (trust_level='NEW') + contact_aliases
+            # Turn 2: Đồng ý -> ghi contacts + contact_aliases
             r2 = client.post(
                 "/api/chat",
                 json={
@@ -649,10 +649,9 @@ class TestEndToEndOrchestratorFlows:
             assert r2.status_code == 200
             assert r2.json()["decision"] == "PASS_AUTO"
             c_row = db.execute(
-                "SELECT contact_id, trust_level, bank_code FROM contacts WHERE account_number = '19038888999900'"
+                "SELECT contact_id, bank_code FROM contacts WHERE account_number = '19038888999900'"
             ).fetchone()
             assert c_row is not None
-            assert c_row["trust_level"] == "NEW"
             assert c_row["bank_code"] == "VCB"
             a_row = db.execute(
                 "SELECT alias_raw FROM contact_aliases WHERE contact_id = ?", (c_row["contact_id"],)
@@ -794,14 +793,15 @@ class TestEndToEndOrchestratorFlows:
         with TestClient(app) as client:
             r1 = client.post("/api/chat", json=payload)
             assert r1.status_code == 200
-            assert r1.json()["decision"] == "PASS_AUTO"
-            assert r1.json()["new_balance"] == 9_950_000
+            assert r1.json()["decision"] == "REQUIRE_HITL"
+            assert r1.json()["draft"]["status"] == "DRAFT"
+            assert r1.json()["new_balance"] is None
             calls_after_first = len(planner.calls)
 
             r2 = client.post("/api/chat", json=payload)
             assert r2.status_code == 200
             assert r2.json()["draft"]["tx_id"] == r1.json()["draft"]["tx_id"]
-            assert r2.json()["new_balance"] == 9_950_000
+            assert r2.json()["new_balance"] is None
             assert len(planner.calls) == calls_after_first
 
     def test_planner_unavailable_degrades_safely_without_moving_money(self, db_file, db):
@@ -1450,9 +1450,10 @@ class TestConversationalAndMultiTurnMemory:
             )
             assert r2.status_code == 200
             b2 = r2.json()
-            assert b2["decision"] == "PASS_AUTO"
+            assert b2["decision"] == "REQUIRE_HITL"
             assert b2["draft"]["amount"] == 100_000
-            assert b2["new_balance"] == 9_900_000
+            assert b2["draft"]["status"] == "DRAFT"
+            assert b2["new_balance"] is None
 
     def test_existing_contact_draft_omits_suggested_alias_in_orchestrator(self, db_file):
         turns = [

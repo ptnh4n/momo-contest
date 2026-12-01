@@ -68,6 +68,76 @@ def transaction(conn: sqlite3.Connection):
         raise
 
 
+def _migrate_drop_legacy_trust_columns(conn: sqlite3.Connection) -> None:
+    """
+    Tự động dọn cột cũ `users.auto_approve_limit` và `contacts.trust_level`
+    nếu mở file SQLite được tạo trước khi bỏ tính năng 'tin cậy'.
+    """
+    user_cols = {r["name"] for r in conn.execute("PRAGMA table_info(users)").fetchall()}
+    contact_cols = {r["name"] for r in conn.execute("PRAGMA table_info(contacts)").fetchall()}
+    if "auto_approve_limit" not in user_cols and "trust_level" not in contact_cols:
+        return
+
+    conn.execute("PRAGMA foreign_keys = OFF;")
+    try:
+        conn.execute("BEGIN IMMEDIATE;")
+        if "auto_approve_limit" in user_cols:
+            conn.execute(
+                """
+                CREATE TABLE users_new (
+                    user_id             TEXT PRIMARY KEY,
+                    full_name           TEXT NOT NULL,
+                    balance             INTEGER NOT NULL DEFAULT 10000000 CHECK (balance >= 0),
+                    daily_transferred   INTEGER NOT NULL DEFAULT 0        CHECK (daily_transferred >= 0),
+                    pin_hash            TEXT NOT NULL
+                )
+                """
+            )
+            conn.execute(
+                """
+                INSERT INTO users_new (user_id, full_name, balance, daily_transferred, pin_hash)
+                SELECT user_id, full_name, balance, daily_transferred, pin_hash FROM users
+                """
+            )
+            conn.execute("DROP TABLE users")
+            conn.execute("ALTER TABLE users_new RENAME TO users")
+
+        if "trust_level" in contact_cols:
+            conn.execute(
+                """
+                CREATE TABLE contacts_new (
+                    contact_id        TEXT PRIMARY KEY,
+                    owner_id          TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+                    full_name         TEXT NOT NULL,
+                    account_number    TEXT NOT NULL,
+                    bank_code         TEXT NOT NULL,
+                    transfer_count    INTEGER NOT NULL DEFAULT 0,
+                    avg_amount        INTEGER NOT NULL DEFAULT 0,
+                    last_transfer_at  TIMESTAMP
+                )
+                """
+            )
+            conn.execute(
+                """
+                INSERT INTO contacts_new
+                    (contact_id, owner_id, full_name, account_number, bank_code,
+                     transfer_count, avg_amount, last_transfer_at)
+                SELECT contact_id, owner_id, full_name, account_number, bank_code,
+                       transfer_count, avg_amount, last_transfer_at
+                FROM contacts
+                """
+            )
+            conn.execute("DROP TABLE contacts")
+            conn.execute("ALTER TABLE contacts_new RENAME TO contacts")
+
+        conn.execute("COMMIT;")
+    except Exception:
+        conn.execute("ROLLBACK;")
+        raise
+    finally:
+        conn.execute("PRAGMA foreign_keys = ON;")
+
+
 # ---------------------------------------------------------------------------
 # Khởi tạo schema (idempotent — dùng CREATE TABLE IF NOT EXISTS)
 # ---------------------------------------------------------------------------
@@ -83,6 +153,8 @@ def init_db(db_path: str | None = None) -> None:
         # Thay bằng executescript nhưng bật lại FK sau
         conn.executescript(sql)
         # executescript tự COMMIT; bật lại FK (executescript tắt FK tạm)
+        _apply_pragmas(conn)
+        _migrate_drop_legacy_trust_columns(conn)
         _apply_pragmas(conn)
     finally:
         conn.close()

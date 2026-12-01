@@ -1,0 +1,53 @@
+name: Keep Backend Warm (T13 Cold-Start Guard)
+
+on:
+  schedule:
+    # Ping /health mỗi 10 phút để giữ server free tier không bị cold start (30-60s).
+    # Lưu ý: GitHub Actions cron có thể trễ vài phút; nên kết hợp thêm UptimeRobot/cron-job.org (5 phút/lần).
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      health_url:
+        description: "URL /health tùy chọn để test thủ công (để trống sẽ dùng secrets/vars BACKEND_HEALTH_URL)"
+        required: false
+        type: string
+
+concurrency:
+  group: safepay-keepalive
+  cancel-in-progress: false
+
+jobs:
+  ping-health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Resolve target /health URL
+        id: target
+        env:
+          INPUT_URL: ${{ inputs.health_url }}
+          SECRET_URL: ${{ secrets.BACKEND_HEALTH_URL }}
+          VAR_URL: ${{ vars.BACKEND_HEALTH_URL }}
+        run: |
+          URL="${INPUT_URL:-${SECRET_URL:-${VAR_URL}}}"
+          if [ -z "$URL" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Chưa cấu hình BACKEND_HEALTH_URL (Repository Secret hoặc Variable). Bỏ qua lượt ping."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "url=$URL" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Ping backend /health endpoint
+        if: steps.target.outputs.configured == 'true'
+        env:
+          TARGET_URL: ${{ steps.target.outputs.url }}
+        run: |
+          echo "Pinging backend /health..."
+          BODY=$(curl --fail --silent --show-error \
+            --max-time 65 \
+            --retry 2 \
+            --retry-delay 5 \
+            --retry-all-errors \
+            --write-out "\nHTTP_STATUS:%{http_code} TOTAL_TIME:%{time_total}s" \
+            "$TARGET_URL")
+          echo "$BODY"

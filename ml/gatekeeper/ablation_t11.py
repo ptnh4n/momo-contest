@@ -121,12 +121,11 @@ def _prepare_t07_inputs(
         if acct_m:
             rec_acct, rec_bank = acct_m.group(1), acct_m.group(2).upper()
             row = conn.execute(
-                "SELECT contact_id, trust_level FROM contacts WHERE account_number = ? AND UPPER(bank_code) = UPPER(?)",
+                "SELECT contact_id FROM contacts WHERE account_number = ? AND UPPER(bank_code) = UPPER(?)",
                 (rec_acct, rec_bank),
             ).fetchone()
             if row is not None:
                 contact_id = str(row["contact_id"])
-                trust_level = str(row["trust_level"])
                 matched_count = 1
         else:
             for kw in ("sếp Hùng", "sếp", "thằng Nam", "thang Nam", "Nam", "Minh"):
@@ -136,12 +135,11 @@ def _prepare_t07_inputs(
                     if len(matches) == 1:
                         contact_id = str(matches[0]["contact_id"])
                         row = conn.execute(
-                            "SELECT account_number, bank_code, trust_level FROM contacts WHERE contact_id = ?",
+                            "SELECT account_number, bank_code FROM contacts WHERE contact_id = ?",
                             (contact_id,),
                         ).fetchone()
                         rec_acct = str(row["account_number"])
                         rec_bank = str(row["bank_code"])
-                        trust_level = str(row["trust_level"])
                     break
 
         note = ""
@@ -198,12 +196,6 @@ def _prepare_supplement_inputs(
 
         contact_id = c.get("contact_id")
         trust_level = None
-        if contact_id:
-            row = conn.execute(
-                "SELECT trust_level FROM contacts WHERE contact_id = ?", (contact_id,)
-            ).fetchone()
-            if row is not None:
-                trust_level = str(row["trust_level"])
 
         rec_acct = str(c.get("recipient_account") or "")
         rec_bank = str(c.get("bank_code") or "MB")
@@ -246,12 +238,10 @@ def _hard_guardrail_decision(conn: sqlite3.Connection, item: dict[str, Any]) -> 
         conn,
         balance=10_000_000,
         daily_transferred=0,
-        auto_approve_limit=100_000,
         amount=max(1, int(item["amount"])),
         recipient_account=item["recipient_account"],
         bank_code=item["bank_code"],
         source_type=item["source_type"],
-        trust_level=item["trust_level"],
     )
     return ev.decision, ev.blocked_by_blacklist
 

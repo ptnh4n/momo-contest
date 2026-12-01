@@ -185,6 +185,11 @@ class OcrReceiptService:
         image_bytes = decode_base64_image(image_base64)
         return self.image_store.put(user_id, image_bytes)
 
+    def prewarm(self) -> None:
+        """Nạp sẵn RapidOCR engine lúc khởi động (tùy chọn qua SAFEPAY_PREWARM_OCR=1)."""
+        if self._ocr_fn is run_rapidocr_bytes:
+            _get_rapidocr_engine()
+
     def parse_receipt(
         self, user_id: str, session_id: str, image_id: str, *, require_total_label: bool = False
     ) -> dict[str, Any]:

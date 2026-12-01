@@ -11,8 +11,7 @@ def lookup_contact_zero_pii(conn: sqlite3.Connection, owner_id: str, query: str)
     """
     Tra cứu contact theo alias query. Trả dữ liệu ẩn danh cho LLM.
 
-    SQL từ tutorial.md mục 2 — không sửa.
-    Trả về: {"matches": [{contact_id, alias, bank_code, masked_acct, trust_level}]}
+    Trả về: {"matches": [{contact_id, alias, bank_code, masked_acct}]}
     """
     q_norm = normalize_text(query)
     q_core = strip_honorific(q_norm)
@@ -22,8 +21,7 @@ def lookup_contact_zero_pii(conn: sqlite3.Connection, owner_id: str, query: str)
         SELECT c.contact_id,
                COALESCE(MAX(CASE WHEN a.alias_norm = :q_norm THEN a.alias_raw END), MAX(a.alias_raw)) AS alias,
                c.bank_code,
-               '****' || substr(c.account_number, -3) AS masked_acct,
-               c.trust_level
+               '****' || substr(c.account_number, -3) AS masked_acct
         FROM contacts c JOIN contact_aliases a ON a.contact_id = c.contact_id
         WHERE c.owner_id = :owner_id
           AND (a.alias_norm IN (:q_norm, :q_core) OR a.alias_norm LIKE '% ' || :q_core)
@@ -40,7 +38,6 @@ def lookup_contact_zero_pii(conn: sqlite3.Connection, owner_id: str, query: str)
             "alias": row["alias"],
             "bank_code": row["bank_code"],
             "masked_acct": row["masked_acct"],
-            "trust_level": row["trust_level"],
         }
         for row in rows
     ]

@@ -13,7 +13,6 @@ import {
   Send,
   ShieldAlert,
   ShieldCheck,
-  UserCheck,
   Wallet,
 } from "lucide-react";
 import { AgentShieldViewport } from "@/components/3d/AgentShieldViewport";
@@ -73,7 +72,6 @@ export function ContactsView({
   onOpenMobileSidebar: () => void;
 }) {
   const [query, setQuery] = React.useState("");
-  const [filter, setFilter] = React.useState<"ALL" | "TRUSTED" | "NEW">("ALL");
   const [revealedIds, setRevealedIds] = React.useState<Record<string, boolean>>(
     {}
   );
@@ -81,7 +79,6 @@ export function ContactsView({
   const filtered = React.useMemo(() => {
     const q = query.trim().toLowerCase();
     return contacts.filter((c) => {
-      if (filter !== "ALL" && c.trust_level !== filter) return false;
       if (!q) return true;
       return (
         c.full_name.toLowerCase().includes(q) ||
@@ -89,12 +86,12 @@ export function ContactsView({
         c.aliases.some((a) => a.toLowerCase().includes(q))
       );
     });
-  }, [contacts, query, filter]);
+  }, [contacts, query]);
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
       <ViewHeader
-        title="Danh bạ & Biệt danh Tin cậy"
+        title="Danh bạ & Biệt danh"
         subtitle="Ghi nhớ biệt danh tự nhiên chống Memory Poisoning"
         onOpenMobileSidebar={onOpenMobileSidebar}
         rightSlot={
@@ -116,30 +113,6 @@ export function ContactsView({
                 placeholder="Tìm theo tên, biệt danh (vd: sếp, Nam) hoặc ngân hàng..."
                 className="w-full rounded-full bg-white/[0.04] py-2 pl-10 pr-4 text-xs text-white placeholder:text-slate-500 transition hover:bg-white/[0.06] focus:bg-white/[0.07] focus:outline-none focus:ring-1 focus:ring-[#D82D8B]/50"
               />
-            </div>
-
-            <div className="flex items-center gap-1 rounded-full bg-white/[0.04] p-1">
-              {(
-                [
-                  { id: "ALL", label: "Tất cả" },
-                  { id: "TRUSTED", label: "Tin cậy" },
-                  { id: "NEW", label: "Mới" },
-                ] as const
-              ).map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setFilter(item.id)}
-                  className={cn(
-                    "rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer",
-                    filter === item.id
-                      ? "bubble-pill-primary text-white"
-                      : "text-slate-400 hover:bg-white/[0.07] hover:text-white"
-                  )}
-                >
-                  {item.label}
-                </button>
-              ))}
             </div>
           </div>
 
@@ -170,21 +143,6 @@ export function ContactsView({
                           <p className="truncate text-sm font-bold text-white">
                             {contact.full_name}
                           </p>
-                          <Badge
-                            variant={
-                              contact.trust_level === "TRUSTED"
-                                ? "completed"
-                                : "pending"
-                            }
-                          >
-                            {contact.trust_level === "TRUSTED" ? (
-                              <>
-                                <UserCheck className="size-3" /> Tin cậy
-                              </>
-                            ) : (
-                              "Mới"
-                            )}
-                          </Badge>
                         </div>
 
                         <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs">
@@ -245,7 +203,6 @@ export function ContactsView({
 export function WalletsView({
   balance,
   dailyTransferred,
-  autoApproveLimit,
   activeWallet,
   onWalletChange,
   auraState,
@@ -255,7 +212,6 @@ export function WalletsView({
 }: {
   balance: number | null;
   dailyTransferred: number;
-  autoApproveLimit: number;
   activeWallet: WalletSourceId;
   onWalletChange: (id: WalletSourceId) => void;
   auraState: ShieldAuraState;
@@ -296,9 +252,9 @@ export function WalletsView({
 
             <div className="divide-y divide-white/[0.06] border-t border-white/[0.07] text-xs">
               <div className="flex items-center justify-between py-2.5">
-                <span className="text-slate-400">Hạn mức tự duyệt tin cậy</span>
+                <span className="text-slate-400">Chính sách xác thực</span>
                 <span className="font-mono font-bold text-pink-200">
-                  {formatVnd(autoApproveLimit)}
+                  Bắt buộc PIN (100%)
                 </span>
               </div>
               <div className="flex items-center justify-between py-2.5">
