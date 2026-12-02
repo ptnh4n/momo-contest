@@ -26,6 +26,7 @@ from app.orchestrator.config import OrchestratorConfig
 from app.orchestrator.privacy_guard import OutboundAuditLog, PrivacyGuard
 
 logger = logging.getLogger(__name__)
+privacy_logger = logging.getLogger("uvicorn.error.safepay.privacy")
 
 SAFE_PAY_SYSTEM_PROMPT = """Bạn là SafePay Agent — trợ lý thanh toán ví điện tử thông minh, thân thiện và bảo mật cao trên nền tảng SafePay (MoMo Contest).
 Phong cách giao tiếp: Tiếng Việt tự nhiên, gần gũi, lịch sự, ngắn gọn và chính xác (xưng "mình" hoặc "SafePay Agent", gọi người dùng là "bạn").
@@ -376,6 +377,7 @@ class GeminiPlannerClient(BasePlannerClient):
                         config=gen_cfg,
                     )
                     self.audit_log.record(session_id, model_name, preview_json)
+                    privacy_logger.info("gemini_outbound guard=passed response=received model=%s", model_name)
                     calls = [
                         ToolCall(name=str(fc.name), args=dict(fc.args or {}))
                         for fc in (resp.function_calls or [])

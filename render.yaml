@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: safepay-demo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: NEXT_PUBLIC_API_BASE_URL
+        value: /
+      - key: SAFEPAY_BACKEND_PROXY_ORIGIN
+        value: http://127.0.0.1:8000
+      - key: SAFEPAY_ORCHESTRATOR_MODE
+        value: auto
+      - key: SAFEPAY_GATEKEEPER_ENABLED
+        value: "1"
+      - key: SAFEPAY_GATEKEEPER_THREADS
+        value: "1"
+      - key: SAFEPAY_PREWARM_OCR
+        value: "1"
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: GEMINI_API_KEY
+        sync: false

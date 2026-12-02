@@ -1,0 +1,12 @@
+{
+  "environment": "local FastAPI, actual Gemini API, synthetic demo data",
+  "provider_audit_responses": 1,
+  "models": [
+    "gemini-3.5-flash-lite"
+  ],
+  "synthetic_account_absent_in_audit_previews": true,
+  "http_status": 200,
+  "decision": "REQUIRE_HITL",
+  "no_debit_before_pin": true,
+  "elapsed_ms": 4163.261
+}

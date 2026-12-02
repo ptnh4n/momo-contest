@@ -10,7 +10,9 @@ Nguyên tắc bảo mật:
 from __future__ import annotations
 
 import base64
+from io import BytesIO
 from dataclasses import dataclass
+import os
 import re
 import threading
 import time
@@ -114,9 +116,18 @@ def _get_rapidocr_engine() -> Any:
         return _ocr_engine
     with _ocr_lock:
         if _ocr_engine is None:
+            import cv2
             from rapidocr import RapidOCR
 
-            _ocr_engine = RapidOCR()
+            threads = os.environ.get("SAFEPAY_OCR_THREADS", "")
+            params = None
+            if threads.isdecimal() and int(threads) > 0:
+                cv2.setNumThreads(int(threads))
+                params = {
+                    "EngineConfig.onnxruntime.intra_op_num_threads": int(threads),
+                    "EngineConfig.onnxruntime.inter_op_num_threads": 1,
+                }
+            _ocr_engine = RapidOCR(params=params)
     return _ocr_engine
 
 
@@ -129,6 +140,18 @@ def run_rapidocr_bytes(image_bytes: bytes) -> tuple[str, list[str], float]:
     txts = getattr(out, "txts", None)
     lines = [str(line).strip() for line in txts if str(line).strip()] if txts else []
     return "\n".join(lines), lines, elapsed_ms
+
+
+def prewarm_rapidocr() -> None:
+    from PIL import Image, ImageDraw
+
+    image = Image.new("RGB", (320, 120), "white")
+    ImageDraw.Draw(image).text((20, 30), "TOTAL 120000", fill="black", font_size=24)
+    encoded = BytesIO()
+    image.save(encoded, format="PNG")
+    text, _, _ = run_rapidocr_bytes(encoded.getvalue())
+    if not text:
+        raise RuntimeError("RapidOCR did not read the warm-up image.")
 
 
 def parse_receipt_hints(masked_text: str, *, require_total_label: bool = False) -> dict[str, Any]:
@@ -188,7 +211,7 @@ class OcrReceiptService:
     def prewarm(self) -> None:
         """Nạp sẵn RapidOCR engine lúc khởi động (tùy chọn qua SAFEPAY_PREWARM_OCR=1)."""
         if self._ocr_fn is run_rapidocr_bytes:
-            _get_rapidocr_engine()
+            prewarm_rapidocr()
 
     def parse_receipt(
         self, user_id: str, session_id: str, image_id: str, *, require_total_label: bool = False

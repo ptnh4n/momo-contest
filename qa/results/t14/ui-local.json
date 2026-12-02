@@ -1,0 +1,35 @@
+{
+  "url": "http://127.0.0.1:10000",
+  "flows": [
+    {
+      "name": "simple_alias",
+      "ms_to_hitl_card": 144.365,
+      "limit_ms": 4000,
+      "gatekeeper_latency_ms": 12.651,
+      "checks": {
+        "browser_slo": true,
+        "correct_amount": true,
+        "visible_account_matches_vault": true,
+        "pin_pending": true,
+        "no_debit": true,
+        "gatekeeper_slo": true
+      }
+    },
+    {
+      "name": "complex_ocr",
+      "ms_to_hitl_card": 7399.826,
+      "limit_ms": 10000,
+      "gatekeeper_latency_ms": 11.35,
+      "checks": {
+        "browser_slo": true,
+        "correct_amount": true,
+        "visible_account_matches_vault": true,
+        "pin_pending": true,
+        "no_debit": true,
+        "gatekeeper_slo": true,
+        "actual_ocr": true
+      }
+    }
+  ],
+  "reset_ui": true
+}
