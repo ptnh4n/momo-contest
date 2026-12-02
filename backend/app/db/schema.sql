@@ -4,7 +4,6 @@ CREATE TABLE IF NOT EXISTS users (
     user_id             TEXT PRIMARY KEY,
     full_name           TEXT NOT NULL,
     balance             INTEGER NOT NULL DEFAULT 10000000 CHECK (balance >= 0),
-    auto_approve_limit  INTEGER NOT NULL DEFAULT 100000   CHECK (auto_approve_limit >= 0),
     daily_transferred   INTEGER NOT NULL DEFAULT 0        CHECK (daily_transferred >= 0),
     pin_hash            TEXT NOT NULL                     -- chỉ lưu hash
 );
@@ -15,7 +14,6 @@ CREATE TABLE IF NOT EXISTS contacts (
     full_name         TEXT NOT NULL,
     account_number    TEXT NOT NULL,
     bank_code         TEXT NOT NULL,
-    trust_level       TEXT NOT NULL DEFAULT 'NEW' CHECK (trust_level IN ('NEW','TRUSTED')),
     transfer_count    INTEGER NOT NULL DEFAULT 0,
     avg_amount        INTEGER NOT NULL DEFAULT 0,
     last_transfer_at  TIMESTAMP

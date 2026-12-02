@@ -11,7 +11,6 @@ export type DecisionType =
   | "REQUIRE_HITL"
   | "CLARIFY"
   | "BLOCK_ANOMALY";
-export type TrustLevel = "NEW" | "TRUSTED";
 
 export interface DraftObject {
   tx_id: string;
@@ -57,7 +56,6 @@ export interface ContactView {
   full_name: string;
   bank_code: string;
   account_number: string;
-  trust_level: TrustLevel;
   aliases: string[];
 }
 
@@ -73,7 +71,6 @@ export interface TransactionView {
 export interface WalletStateResponse {
   balance: number;
   daily_transferred: number;
-  auto_approve_limit: number;
   contacts: ContactView[];
   recent_transactions: TransactionView[];
 }
@@ -83,27 +80,60 @@ export interface HealthResponse {
   gatekeeper_loaded: boolean;
 }
 
-const API_BASE_URL =
+export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/+$/, "") ||
   "http://localhost:8000";
 
 export const DEMO_USER_ID = "u_demo";
 
+const TRANSIENT_GET_STATUSES = new Set([502, 503, 504]);
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
 async function request<T>(path: string, payload?: object): Promise<T> {
-  let res: Response;
-  try {
-    res = await fetch(`${API_BASE_URL}${path}`, {
-      cache: "no-store",
-      ...(payload && {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      }),
-    });
-  } catch (cause) {
+  const isGet = payload === undefined;
+  const maxAttempts = isGet ? 2 : 1;
+  let res: Response | null = null;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      res = await fetch(`${API_BASE_URL}${path}`, {
+        cache: "no-store",
+        ...(payload && {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }),
+      });
+    } catch (cause) {
+      if (attempt < maxAttempts - 1) {
+        await delay(1200);
+        continue;
+      }
+      throw new Error(
+        "Không kết nối được ví demo. Hãy kiểm tra backend và thử lại.",
+        { cause }
+      );
+    }
+
+    if (
+      isGet &&
+      TRANSIENT_GET_STATUSES.has(res.status) &&
+      attempt < maxAttempts - 1
+    ) {
+      await delay(1200);
+      continue;
+    }
+    break;
+  }
+
+  if (!res) {
     throw new Error(
-      "Không kết nối được ví demo. Hãy kiểm tra backend và thử lại.",
-      { cause }
+      "Không kết nối được ví demo. Hãy kiểm tra backend và thử lại."
     );
   }
 

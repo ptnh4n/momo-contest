@@ -20,7 +20,6 @@ import type { ShieldAuraState, WalletSourceId } from "@/types/chat";
 export interface RightVaultPanelProps {
   balance: number | null;
   dailyTransferred: number;
-  autoApproveLimit: number;
   recentTransactions: TransactionView[];
   activeWallet: WalletSourceId;
   onWalletChange: (id: WalletSourceId) => void;
@@ -37,7 +36,6 @@ const DAILY_SBV_LIMIT = 20_000_000;
 export const RightVaultPanel = React.memo(function RightVaultPanel({
   balance,
   dailyTransferred,
-  autoApproveLimit,
   recentTransactions,
   activeWallet,
   onWalletChange,
@@ -202,7 +200,7 @@ export const RightVaultPanel = React.memo(function RightVaultPanel({
             </div>
 
             <div className="flex items-center justify-between text-[10px] text-slate-500">
-              <span>Tự duyệt tin cậy: ≤ {formatVnd(autoApproveLimit)}</span>
+              <span>Xác thực giao dịch: Bắt buộc PIN</span>
               <span className="font-mono">{limitPercent}%</span>
             </div>
           </div>

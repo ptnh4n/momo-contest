@@ -22,7 +22,6 @@ interface PendingSlot {
 interface SandboxState {
   balance: number;
   daily_transferred: number;
-  auto_approve_limit: number;
   contacts: ContactView[];
   recent_transactions: TransactionView[];
   drafts: Map<string, DraftObject>;
@@ -57,7 +56,6 @@ function createSeedContacts(): ContactView[] {
       full_name: "Nguyễn Văn Nam",
       bank_code: "MB",
       account_number: "9001234567",
-      trust_level: "TRUSTED",
       aliases: ["thằng Nam", "Nam"],
     },
     {
@@ -65,7 +63,6 @@ function createSeedContacts(): ContactView[] {
       full_name: "Trần Quốc Hùng",
       bank_code: "VCB",
       account_number: "9007654321",
-      trust_level: "TRUSTED",
       aliases: ["sếp", "sếp Hùng"],
     },
     {
@@ -73,7 +70,6 @@ function createSeedContacts(): ContactView[] {
       full_name: "Lê Quang Minh",
       bank_code: "TCB",
       account_number: "9001112222",
-      trust_level: "NEW",
       aliases: ["Minh"],
     },
     {
@@ -81,7 +77,6 @@ function createSeedContacts(): ContactView[] {
       full_name: "Phạm Thanh Minh",
       bank_code: "ACB",
       account_number: "9003334444",
-      trust_level: "NEW",
       aliases: ["Minh"],
     },
   ];
@@ -104,7 +99,6 @@ function createInitialState(): SandboxState {
   return {
     balance: 10_000_000,
     daily_transferred: 200_000,
-    auto_approve_limit: 100_000,
     contacts: createSeedContacts(),
     recent_transactions: createSeedTransactions(),
     drafts: new Map(),
@@ -366,7 +360,6 @@ export function getSandboxWalletState(): WalletStateResponse {
   return {
     balance: state.balance,
     daily_transferred: state.daily_transferred,
-    auto_approve_limit: state.auto_approve_limit,
     contacts: state.contacts.map((c) => ({ ...c, aliases: [...c.aliases] })),
     recent_transactions: [...state.recent_transactions],
   };
@@ -952,12 +945,6 @@ export async function sendSandboxChatMessage(
     ? chosenContact.account_number
     : effectiveRawAcct ?? "9009998888";
   const bankCode = chosenContact ? chosenContact.bank_code : effectiveBankCode;
-  const isTrusted = chosenContact?.trust_level === "TRUSTED";
-  const canAutoPass =
-    isTrusted &&
-    !effectiveRawAcct &&
-    amount <= state.auto_approve_limit &&
-    state.daily_transferred + amount < 20_000_000;
 
   const txId = nextTxId();
   const draft: DraftObject = {
@@ -969,36 +956,10 @@ export async function sendSandboxChatMessage(
     note: effectiveNote,
     source_type: effectiveRawAcct && !existingRawContact ? "CHAT_RAW_ACCT" : "CHAT_CONTACT",
     suggested_alias: effectiveRawAcct && !existingRawContact ? (effectiveSuggestedAlias ?? null) : null,
-    status: canAutoPass ? "COMPLETED" : "DRAFT",
+    status: "DRAFT",
   };
 
   state.drafts.set(txId, draft);
-
-  if (canAutoPass) {
-    state.balance -= amount;
-    state.daily_transferred += amount;
-    state.recent_transactions.unshift({
-      tx_id: txId,
-      recipient_name: recipientName,
-      bank_code: bankCode,
-      amount,
-      note: draft.note,
-      completed_at: "Vừa xong",
-    });
-    const res: ChatApiResponse = {
-      reply_text: "Giao dịch dưới hạn mức tin cậy đã được tự động phê duyệt an toàn.",
-      decision: "PASS_AUTO",
-      risk_score: 0.02,
-      xai_reasons: [
-        "Danh bạ tin cậy (TRUSTED) & số tiền nằm trong hạn mức tự duyệt",
-        "Privacy Proxy đã ẩn danh 100% PII trước khi xử lý",
-      ],
-      draft,
-      new_balance: state.balance,
-    };
-    state.intentResponses.set(intentId, res);
-    return res;
-  }
 
   const res: ChatApiResponse = {
     reply_text: "Đã tạo bản nháp từ dữ liệu DB. Vui lòng kiểm tra và xác thực PIN/Sinh trắc học.",
@@ -1077,7 +1038,6 @@ export async function confirmSandboxDraft(
         full_name: aliasSaved,
         bank_code: draft.bank_code,
         account_number: draft.recipient_account,
-        trust_level: "NEW",
         aliases: [aliasSaved],
       });
     }

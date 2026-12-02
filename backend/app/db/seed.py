@@ -39,26 +39,26 @@ def _insert_demo_data(conn: sqlite3.Connection, user_id: str) -> None:
     # --- Contacts ---
     # C1: Nam
     conn.execute(
-        """INSERT INTO contacts (contact_id, owner_id, full_name, account_number, bank_code, trust_level)
-           VALUES ('C_001', ?, 'Nguyễn Văn Nam', '9001234567', 'MB', 'TRUSTED')""",
+        """INSERT INTO contacts (contact_id, owner_id, full_name, account_number, bank_code)
+           VALUES ('C_001', ?, 'Nguyễn Văn Nam', '9001234567', 'MB')""",
         (user_id,),
     )
     # C2: Hùng (sếp)
     conn.execute(
-        """INSERT INTO contacts (contact_id, owner_id, full_name, account_number, bank_code, trust_level)
-           VALUES ('C_002', ?, 'Trần Quốc Hùng', '9007654321', 'VCB', 'TRUSTED')""",
+        """INSERT INTO contacts (contact_id, owner_id, full_name, account_number, bank_code)
+           VALUES ('C_002', ?, 'Trần Quốc Hùng', '9007654321', 'VCB')""",
         (user_id,),
     )
     # C3: Minh 1
     conn.execute(
-        """INSERT INTO contacts (contact_id, owner_id, full_name, account_number, bank_code, trust_level)
-           VALUES ('C_003', ?, 'Lê Quang Minh', '9001112222', 'TCB', 'NEW')""",
+        """INSERT INTO contacts (contact_id, owner_id, full_name, account_number, bank_code)
+           VALUES ('C_003', ?, 'Lê Quang Minh', '9001112222', 'TCB')""",
         (user_id,),
     )
     # C4: Minh 2
     conn.execute(
-        """INSERT INTO contacts (contact_id, owner_id, full_name, account_number, bank_code, trust_level)
-           VALUES ('C_004', ?, 'Phạm Thanh Minh', '9003334444', 'ACB', 'NEW')""",
+        """INSERT INTO contacts (contact_id, owner_id, full_name, account_number, bank_code)
+           VALUES ('C_004', ?, 'Phạm Thanh Minh', '9003334444', 'ACB')""",
         (user_id,),
     )
 

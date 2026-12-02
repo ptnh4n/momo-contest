@@ -171,17 +171,50 @@ class TestCheckConstraints:
             with transaction(db):
                 _insert_user(db, balance=-1)
 
-    def test_invalid_trust_level_fails(self, db):
-        with transaction(db):
-            _insert_user(db)
+    def test_legacy_trust_columns_absent_and_auto_migrated(self, tmp_path):
+        """Schema không còn cột trust_level và auto_approve_limit; DB cũ tự migrate sạch."""
+        legacy_path = str(tmp_path / "legacy.db")
+        conn = get_conn(legacy_path)
+        conn.executescript(
+            """
+            CREATE TABLE users (
+                user_id TEXT PRIMARY KEY,
+                full_name TEXT NOT NULL,
+                balance INTEGER NOT NULL DEFAULT 10000000 CHECK (balance >= 0),
+                auto_approve_limit INTEGER NOT NULL DEFAULT 100000 CHECK (auto_approve_limit >= 0),
+                daily_transferred INTEGER NOT NULL DEFAULT 0 CHECK (daily_transferred >= 0),
+                pin_hash TEXT NOT NULL
+            );
+            CREATE TABLE contacts (
+                contact_id TEXT PRIMARY KEY,
+                owner_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+                full_name TEXT NOT NULL,
+                account_number TEXT NOT NULL,
+                bank_code TEXT NOT NULL,
+                trust_level TEXT NOT NULL DEFAULT 'NEW' CHECK (trust_level IN ('NEW','TRUSTED')),
+                transfer_count INTEGER NOT NULL DEFAULT 0,
+                avg_amount INTEGER NOT NULL DEFAULT 0,
+                last_transfer_at TIMESTAMP
+            );
+            INSERT INTO users (user_id, full_name, balance, auto_approve_limit, daily_transferred, pin_hash)
+            VALUES ('u_old', 'Old User', 5000000, 100000, 0, 'hash');
+            INSERT INTO contacts (contact_id, owner_id, full_name, account_number, bank_code, trust_level)
+            VALUES ('C_OLD', 'u_old', 'Nam', '9001234567', 'MB', 'TRUSTED');
+            """
+        )
+        conn.close()
 
-        with pytest.raises(sqlite3.IntegrityError):
-            with transaction(db):
-                db.execute(
-                    """INSERT INTO contacts
-                           (contact_id, owner_id, full_name, account_number, bank_code, trust_level)
-                       VALUES ('C_BAD', 'u1', 'X', '000', 'MB', 'VIP')"""
-                )
+        init_db(legacy_path)
+        migrated = get_conn(legacy_path)
+        try:
+            u_cols = {r["name"] for r in migrated.execute("PRAGMA table_info(users)").fetchall()}
+            c_cols = {r["name"] for r in migrated.execute("PRAGMA table_info(contacts)").fetchall()}
+            assert "auto_approve_limit" not in u_cols
+            assert "trust_level" not in c_cols
+            assert migrated.execute("SELECT balance FROM users WHERE user_id='u_old'").fetchone()[0] == 5000000
+            assert migrated.execute("SELECT full_name FROM contacts WHERE contact_id='C_OLD'").fetchone()[0] == "Nam"
+        finally:
+            migrated.close()
 
     def test_invalid_source_type_fails(self, db):
         with transaction(db):
@@ -313,12 +346,12 @@ class TestLookup:
         result = lookup_contact_zero_pii(seeded_db, DEMO_USER_ID, "an")
         assert len(result["matches"]) == 0
 
-    def test_lookup_output_has_exactly_5_keys(self, seeded_db):
-        """Output có đúng 5 key: contact_id, alias, bank_code, masked_acct, trust_level."""
+    def test_lookup_output_has_exactly_4_keys(self, seeded_db):
+        """Output có đúng 4 key Zero-PII: contact_id, alias, bank_code, masked_acct."""
         result = lookup_contact_zero_pii(seeded_db, DEMO_USER_ID, "Nam")
         assert len(result["matches"]) == 1
         match = result["matches"][0]
-        assert set(match.keys()) == {"contact_id", "alias", "bank_code", "masked_acct", "trust_level"}
+        assert set(match.keys()) == {"contact_id", "alias", "bank_code", "masked_acct"}
 
     def test_lookup_no_full_account_number(self, seeded_db):
         """masked_acct không được là STK đầy đủ (phải dạng ****xxx)."""

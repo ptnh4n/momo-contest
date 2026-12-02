@@ -13,8 +13,10 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 import logging
+import re
+import threading
 import time
-from typing import Any
+from typing import Any, Callable
 
 from google import genai
 from google.genai import errors as genai_errors
@@ -37,7 +39,7 @@ B. HỎI VỀ TÍNH NĂNG & BẢO MẬT SAFEPAY:
    - Nếu người dùng hỏi bạn là ai, làm được gì, hoặc cơ chế bảo mật ra sao, hãy giải thích chính xác theo kiến trúc hệ thống:
      * Privacy-by-Design (Zero-PII): Mọi STK/SĐT/CCCD được Privacy Proxy ẩn danh thành token trước khi gửi tới AI.
      * Kiểm duyệt kép: Hard Guardrails (danh sách đen, kiểm tra số tiền/số dư) + mô hình Gatekeeper AI cục bộ đánh giá rủi ro đa lớp.
-     * Chính sách xác thực: Hạn mức tự duyệt mặc định 100.000 VNĐ cho danh bạ đã tin cậy (`TRUSTED`); giao dịch từ ảnh hóa đơn OCR luôn yêu cầu xác thực PIN/HITL (`OCR_ALWAYS_HITL`); giao dịch > 10.000.000 VNĐ/lần hoặc tổng > 20.000.000 VNĐ/ngày bắt buộc xác thực PIN theo ngưỡng NHNN.
+     * Chính sách xác thực: Mọi lệnh chuyển tiền đều chỉ tạo bản nháp và bắt buộc xác thực PIN/HITL trên thẻ giao dịch từ Draft DB (không tự động trừ tiền); giao dịch từ ảnh hóa đơn OCR luôn yêu cầu xác thực PIN/HITL (`OCR_ALWAYS_HITL`); giao dịch > 10.000.000 VNĐ/lần hoặc tổng > 20.000.000 VNĐ/ngày áp dụng ngưỡng xác thực bắt buộc NHNN.
 C. XỬ LÝ YÊU CẦU THIẾU THÔNG TIN, SAI DẤU & CÂU RÚT GỌN:
    - Tuyệt đối KHÔNG tự bịa hay tự đoán số tiền (`amount`), KHÔNG gọi `create_draft_transfer` với `amount <= 0` hoặc số tiền chưa được người dùng xác nhận, và KHÔNG tự bịa người nhận.
    - Nếu `lookup_contact` trả về `matches: []` nhưng có `did_you_mean: [...]` (do người dùng gõ sai dấu tiếng Việt như "Năm" thay vì "Nam", hoặc "mình" thay vì "Minh"): TUYỆT ĐỐI KHÔNG tự ý gọi `create_draft_transfer`! Hãy báo nhẹ là chưa thấy tên chính xác và hỏi lại: "Ý bạn có phải là <alias> (<masked_acct>) không?". Chỉ tạo bản nháp sau khi người dùng xác nhận.
@@ -166,8 +168,53 @@ def _history_to_genai_contents(history: list[dict[str, Any]]) -> list[types.Cont
     return contents
 
 
+_RETRY_DELAY_RE = re.compile(
+    r"retry(?:\s+in|\s+after)?\s*[:=]?\s*(\d+(?:\.\d+)?)\s*s\b", re.IGNORECASE
+)
+
+
+def _is_invalid_api_key_error(exc: Exception) -> bool:
+    """Nhận diện lỗi API key hỏng/thu hồi mà Google trả dưới mã HTTP 400 INVALID_ARGUMENT."""
+    msg = str(exc)
+    return (
+        "API_KEY_INVALID" in msg
+        or "API key not valid" in msg
+        or "API_KEY_EXPIRED" in msg
+    )
+
+
+def _extract_retry_after_sec(exc: Exception) -> float | None:
+    """Trích thời gian chờ từ header Retry-After hoặc thông báo lỗi 429 (giới hạn 1..300s)."""
+    resp = getattr(exc, "response", None)
+    headers = getattr(resp, "headers", None) if resp is not None else None
+    if headers:
+        raw_header = headers.get("retry-after") or headers.get("Retry-After")
+        if raw_header:
+            try:
+                val = float(str(raw_header).strip())
+                if val > 0:
+                    return min(300.0, max(1.0, val))
+            except ValueError:
+                pass
+    match = _RETRY_DELAY_RE.search(str(exc))
+    if match:
+        try:
+            val = float(match.group(1))
+            if val > 0:
+                return min(300.0, max(1.0, val))
+        except ValueError:
+            pass
+    return None
+
+
 class GeminiPlannerClient(BasePlannerClient):
-    """Triển khai Planner bằng SDK `google-genai` (hỗ trợ Gemini 4 Thinking + key rotation)."""
+    """
+    Triển khai Planner bằng SDK `google-genai`:
+    - Hỗ trợ Gemini ThinkingConfig & bảo toàn `thought_signature` đa bước.
+    - Xoay vòng nhiều API key thread-safe kèm cooldown riêng theo `(key_slot, model)` khi gặp 429/401/403 (T13).
+    - Tự động nhảy model dự phòng (`fallback_models`) khi toàn bộ key bị cooldown hoặc gặp 503/504.
+    - Fail-closed Zero-PII check trước MỌI request outbound.
+    """
 
     def __init__(
         self,
@@ -175,12 +222,16 @@ class GeminiPlannerClient(BasePlannerClient):
         privacy_guard: PrivacyGuard,
         audit_log: OutboundAuditLog,
         system_prompt: str = SAFE_PAY_SYSTEM_PROMPT,
+        *,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.config = config
         self.privacy_guard = privacy_guard
         self.audit_log = audit_log
         self.system_prompt = system_prompt
-        self._clients = [
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._clients: list[Any] = [
             genai.Client(
                 api_key=k,
                 http_options=types.HttpOptions(
@@ -191,13 +242,73 @@ class GeminiPlannerClient(BasePlannerClient):
             for k in config.api_keys
         ]
         self._key_idx = 0
+        self._cooldown_until: dict[tuple[int, str], float] = {}
 
-    def _next_client(self) -> genai.Client:
-        if not self._clients:
-            raise PlannerUnavailableError("Thiếu GEMINI_API_KEY cho GeminiPlannerClient.")
-        client = self._clients[self._key_idx % len(self._clients)]
-        self._key_idx += 1
-        return client
+    def _next_client(self) -> Any:
+        with self._lock:
+            if not self._clients:
+                raise PlannerUnavailableError("Thiếu GEMINI_API_KEY cho GeminiPlannerClient.")
+            client = self._clients[self._key_idx % len(self._clients)]
+            self._key_idx = (self._key_idx + 1) % len(self._clients)
+            return client
+
+    def _acquire_available_slot(
+        self, model_name: str, tried: set[int]
+    ) -> tuple[int, Any] | None:
+        """Chọn key kế tiếp theo round-robin không nằm trong `tried` và không bị cooldown."""
+        with self._lock:
+            n = len(self._clients)
+            if n == 0:
+                raise PlannerUnavailableError("Thiếu GEMINI_API_KEY cho GeminiPlannerClient.")
+            now = self._clock()
+            start = self._key_idx % n
+            for offset in range(n):
+                idx = (start + offset) % n
+                if idx in tried:
+                    continue
+                if self._cooldown_until.get((idx, model_name), 0.0) > now:
+                    continue
+                self._key_idx = (idx + 1) % n
+                return idx, self._clients[idx]
+            return None
+
+    def _mark_cooldown(self, key_idx: int, model_name: str, duration_sec: float) -> None:
+        if duration_sec <= 0:
+            return
+        with self._lock:
+            deadline = self._clock() + duration_sec
+            prev = self._cooldown_until.get((key_idx, model_name), 0.0)
+            if deadline > prev:
+                self._cooldown_until[(key_idx, model_name)] = deadline
+
+    def _mark_key_invalid(self, key_idx: int, duration_sec: float) -> None:
+        """Đưa slot key hỏng vào cooldown trên TOÀN BỘ model_chain để không làm lỗi các request sau."""
+        if duration_sec <= 0:
+            return
+        with self._lock:
+            deadline = self._clock() + duration_sec
+            for m in self.config.model_chain:
+                prev = self._cooldown_until.get((key_idx, m), 0.0)
+                if deadline > prev:
+                    self._cooldown_until[(key_idx, m)] = deadline
+
+    def get_pool_status(self) -> dict[str, Any]:
+        """Trả trạng thái an toàn của key pool (chỉ số lượng slot, tuyệt đối không lộ API key)."""
+        with self._lock:
+            n = len(self._clients)
+            now = self._clock()
+            models_status: dict[str, dict[str, int]] = {}
+            for model_name in self.config.model_chain:
+                cooling = sum(
+                    1
+                    for i in range(n)
+                    if self._cooldown_until.get((i, model_name), 0.0) > now
+                )
+                models_status[model_name] = {
+                    "available": n - cooling,
+                    "cooling_down": cooling,
+                }
+            return {"total_keys": n, "models": models_status}
 
     def _build_config(self, tool_declarations: types.Tool, model_name: str) -> types.GenerateContentConfig:
         supports_thinking = "gemini-4" in model_name or "gemini-3.6" in model_name or "gemini-3.7" in model_name or "gemini-3.8" in model_name
@@ -241,11 +352,22 @@ class GeminiPlannerClient(BasePlannerClient):
         for m_idx, model_name in enumerate(models):
             is_last_model = m_idx == len(models) - 1
             gen_cfg = self._build_config(tool_declarations, model_name)
+            tried_keys: set[int] = set()
+            transient_retries_left = 1 if (is_last_model and len(self._clients) == 1) else 0
 
-            # Trên mỗi model: xoay hết các key nếu gặp 429; nếu gặp 503/504 và còn model dự phòng -> nhảy model ngay
-            max_key_tries = len(self._clients) if not is_last_model else max(len(self._clients), 2)
-            for attempt in range(max_key_tries):
-                client = self._next_client()
+            while True:
+                slot = self._acquire_available_slot(model_name, tried_keys)
+                if slot is None:
+                    if not tried_keys:
+                        logger.warning(
+                            "All %d Gemini keys on cooldown for %s; skipping to next model.",
+                            len(self._clients),
+                            model_name,
+                        )
+                    break
+
+                key_idx, client = slot
+                tried_keys.add(key_idx)
                 try:
                     resp = client.models.generate_content(
                         model=model_name,
@@ -267,8 +389,28 @@ class GeminiPlannerClient(BasePlannerClient):
                 except genai_errors.ClientError as exc:
                     last_exc = exc
                     status_code = getattr(exc, "code", None)
-                    if status_code == 429 and attempt < len(self._clients) - 1:
-                        logger.warning("Gemini 429 on %s; rotating API key.", model_name)
+                    if status_code == 429:
+                        cd = _extract_retry_after_sec(exc) or self.config.key_cooldown_429_sec
+                        self._mark_cooldown(key_idx, model_name, cd)
+                        logger.warning(
+                            "Gemini 429 on key_slot=#%d model=%s; cooldown=%.0fs, rotating key.",
+                            key_idx + 1,
+                            model_name,
+                            cd,
+                        )
+                        continue
+                    if status_code in (401, 403) or (
+                        status_code == 400 and _is_invalid_api_key_error(exc)
+                    ):
+                        cd = self.config.key_cooldown_auth_sec
+                        self._mark_key_invalid(key_idx, cd)
+                        logger.warning(
+                            "Gemini invalid/auth error (%s) on key_slot=#%d model=%s; disabling slot for %.0fs.",
+                            status_code,
+                            key_idx + 1,
+                            model_name,
+                            cd,
+                        )
                         continue
                     if not is_last_model:
                         logger.warning(
@@ -291,9 +433,12 @@ class GeminiPlannerClient(BasePlannerClient):
                                 model_name,
                             )
                             break
-                        if attempt < max_key_tries - 1:
-                            time.sleep(0.4)
+                        if transient_retries_left > 0:
+                            transient_retries_left -= 1
+                            tried_keys.discard(key_idx)
+                            time.sleep(0.35)
                             continue
+                        continue
                     raise PlannerUnavailableError(
                         f"Gemini API server error ({status_code}) on {model_name}: {exc}"
                     ) from exc
@@ -306,9 +451,11 @@ class GeminiPlannerClient(BasePlannerClient):
                             model_name,
                         )
                         break
-                    if attempt < max_key_tries - 1:
-                        time.sleep(0.4)
+                    if transient_retries_left > 0:
+                        transient_retries_left -= 1
+                        tried_keys.discard(key_idx)
+                        time.sleep(0.35)
                         continue
-                    raise PlannerUnavailableError(f"Gemini API failed on {model_name}: {exc}") from exc
+                    continue
 
         raise PlannerUnavailableError(f"Gemini API unavailable across {models}: {last_exc}")

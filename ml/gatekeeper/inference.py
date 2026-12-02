@@ -103,7 +103,7 @@ def build_xai_reasons(
     if raw_features.get("is_raw_account", 0.0) >= 0.5:
         reasons.append("FACTOR_RAW_ACCOUNT: Chuyển tới số tài khoản nhập trực tiếp chưa lưu danh bạ.")
     if raw_features.get("is_new_recipient", 0.0) >= 0.5 and raw_features.get("is_raw_account", 0.0) < 0.5:
-        reasons.append("FACTOR_NEW_RECIPIENT: Người nhận chưa ở trạng thái tin cậy TRUSTED.")
+        reasons.append("FACTOR_NEW_RECIPIENT: Người nhận chưa có trong danh bạ đã lưu.")
     if raw_features.get("is_late_night", 0.0) >= 0.5:
         reasons.append("FACTOR_LATE_NIGHT: Giao dịch thực hiện trong khung giờ đêm (23:00–04:59).")
     if raw_features.get("balance_drain_ratio", 0.0) >= 0.55:
@@ -113,7 +113,7 @@ def build_xai_reasons(
     if raw_features.get("exceeds_sbv_limit", 0.0) >= 0.5:
         reasons.append("FACTOR_EXCEEDS_SBV_LIMIT: Chạm ngưỡng xác thực bắt buộc NHNN (10tr/lần hoặc 20tr/ngày).")
     elif raw_features.get("exceeds_auto_limit", 0.0) >= 0.5:
-        reasons.append("FACTOR_EXCEEDS_AUTO_LIMIT: Vượt hạn mức tự duyệt của người dùng.")
+        reasons.append("FACTOR_HIGH_TX_AMOUNT: Giá trị giao dịch cần xác thực PIN.")
     if raw_features.get("has_ambiguous_amount", 0.0) >= 0.5 and decision != "CLARIFY":
         reasons.append("FACTOR_AMBIGUOUS_AMOUNT: Số tiền chưa kèm đơn vị rõ ràng.")
     if raw_features.get("matched_contact_count", 0.0) >= 0.4 and decision != "CLARIFY":

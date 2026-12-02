@@ -144,23 +144,34 @@ export function SafePayApp() {
         if (rawSessions) {
           const parsed = JSON.parse(rawSessions) as ChatSession[];
           if (Array.isArray(parsed) && parsed.length > 0) {
-            const normalized: ChatSession[] = parsed.map((session) => ({
-              ...session,
-              items: session.items.map((item, idx) => {
-                if (item.kind !== "user" || item.deliveryStatus !== "sending") {
-                  return item;
-                }
-                const hasReplyAfter = session.items
-                  .slice(idx + 1)
-                  .some((next) => next.kind !== "user");
-                return {
-                  ...item,
-                  deliveryStatus: hasReplyAfter ? "sent" : "failed",
-                };
-              }),
-            }));
+            let migratedDefaultId: string | null = null;
+            const normalized: ChatSession[] = parsed.map((session) => {
+              const needsUniqueId =
+                session.id === "session-default" && session.items.length === 0;
+              const nextId = needsUniqueId
+                ? (migratedDefaultId = `chat-${crypto.randomUUID()}`)
+                : session.id;
+              return {
+                ...session,
+                id: nextId,
+                items: session.items.map((item, idx) => {
+                  if (item.kind !== "user" || item.deliveryStatus !== "sending") {
+                    return item;
+                  }
+                  const hasReplyAfter = session.items
+                    .slice(idx + 1)
+                    .some((next) => next.kind !== "user");
+                  return {
+                    ...item,
+                    deliveryStatus: hasReplyAfter ? "sent" : "failed",
+                  };
+                }),
+              };
+            });
             setSessions(normalized);
-            if (rawActive && normalized.some((s) => s.id === rawActive)) {
+            if (rawActive === "session-default" && migratedDefaultId) {
+              setActiveSessionId(migratedDefaultId);
+            } else if (rawActive && normalized.some((s) => s.id === rawActive)) {
               setActiveSessionId(rawActive);
             } else {
               setActiveSessionId(normalized[0].id);
@@ -168,9 +179,16 @@ export function SafePayApp() {
           }
         } else {
           const nowIso = new Date().toISOString();
+          const freshId = `chat-${crypto.randomUUID()}`;
           setSessions([
-            { ...DEFAULT_SESSION, createdAt: nowIso, updatedAt: nowIso },
+            {
+              ...DEFAULT_SESSION,
+              id: freshId,
+              createdAt: nowIso,
+              updatedAt: nowIso,
+            },
           ]);
+          setActiveSessionId(freshId);
         }
       } catch {
         // Ignore storage parsing errors
@@ -722,7 +740,6 @@ export function SafePayApp() {
 
   const balance = walletState?.balance ?? null;
   const dailyTransferred = walletState?.daily_transferred ?? 0;
-  const autoApproveLimit = walletState?.auto_approve_limit ?? 100_000;
   const contacts = walletState?.contacts ?? [];
   const recentTransactions = walletState?.recent_transactions ?? [];
 
@@ -796,7 +813,6 @@ export function SafePayApp() {
             <WalletsView
               balance={balance}
               dailyTransferred={dailyTransferred}
-              autoApproveLimit={autoApproveLimit}
               activeWallet={activeWallet}
               onWalletChange={setActiveWallet}
               auraState={auraState}
@@ -831,7 +847,6 @@ export function SafePayApp() {
             <RightVaultPanel
               balance={balance}
               dailyTransferred={dailyTransferred}
-              autoApproveLimit={autoApproveLimit}
               recentTransactions={recentTransactions}
               activeWallet={activeWallet}
               onWalletChange={setActiveWallet}
@@ -907,7 +922,6 @@ export function SafePayApp() {
               <RightVaultPanel
                 balance={balance}
                 dailyTransferred={dailyTransferred}
-                autoApproveLimit={autoApproveLimit}
                 recentTransactions={recentTransactions}
                 activeWallet={activeWallet}
                 onWalletChange={setActiveWallet}
@@ -945,7 +959,6 @@ export function SafePayApp() {
         onOpenChange={setAccountModalOpen}
         balance={balance}
         dailyTransferred={dailyTransferred}
-        autoApproveLimit={autoApproveLimit}
         isDemoOfflineMode={isDemoOfflineMode}
         onToggleDemoOfflineMode={handleToggleOfflineMode}
         reducedEffects={reducedEffects}

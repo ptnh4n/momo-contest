@@ -84,7 +84,6 @@
       "Decision": { "type": "string", "enum": ["PASS_AUTO", "REQUIRE_HITL", "CLARIFY", "BLOCK_ANOMALY"] },
       "SourceType": { "type": "string", "enum": ["CHAT_CONTACT", "CHAT_RAW_ACCT", "OCR_RECEIPT"] },
       "DraftStatus": { "type": "string", "enum": ["DRAFT", "COMPLETED", "CANCELLED", "BLOCKED"] },
-      "TrustLevel": { "type": "string", "enum": ["NEW", "TRUSTED"] },
       "ChatRequest": {
         "type": "object",
         "required": ["user_id", "intent_id", "message"],
@@ -184,13 +183,12 @@
       "ContactView": {
         "type": "object",
         "description": "Cho UI; UI được thấy STK đầy đủ của chính chủ.",
-        "required": ["contact_id", "full_name", "bank_code", "account_number", "trust_level", "aliases"],
+        "required": ["contact_id", "full_name", "bank_code", "account_number", "aliases"],
         "properties": {
           "contact_id": { "type": "string" },
           "full_name": { "type": "string" },
           "bank_code": { "type": "string" },
           "account_number": { "type": "string" },
-          "trust_level": { "$ref": "#/components/schemas/TrustLevel" },
           "aliases": { "type": "array", "items": { "type": "string" } }
         }
       },
@@ -208,11 +206,10 @@
       },
       "WalletState": {
         "type": "object",
-        "required": ["balance", "daily_transferred", "auto_approve_limit", "contacts", "recent_transactions"],
+        "required": ["balance", "daily_transferred", "contacts", "recent_transactions"],
         "properties": {
           "balance": { "type": "integer" },
           "daily_transferred": { "type": "integer" },
-          "auto_approve_limit": { "type": "integer" },
           "contacts": { "type": "array", "items": { "$ref": "#/components/schemas/ContactView" } },
           "recent_transactions": { "type": "array", "items": { "$ref": "#/components/schemas/TransactionView" } }
         }

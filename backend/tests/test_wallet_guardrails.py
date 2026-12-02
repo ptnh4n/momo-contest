@@ -87,8 +87,8 @@ class TestIdempotency:
         ).fetchone()[0]
         assert count == 1
 
-    def test_duplicate_intent_id_pass_auto_deducts_once(self, client, db):
-        """PASS_AUTO gửi lặp cùng intent_id chỉ trừ tiền đúng 1 lần."""
+    def test_duplicate_intent_id_small_transfer_requires_hitl_and_creates_one_draft(self, client, db):
+        """Chuyển khoản 50k gửi lặp cùng intent_id luôn yêu cầu HITL (không tự trừ tiền) và chỉ tạo 1 draft."""
         intent_id = str(uuid4())
         payload = {
             "user_id": DEMO_USER_ID,
@@ -100,14 +100,15 @@ class TestIdempotency:
 
         assert r1.status_code == 200
         assert r2.status_code == 200
-        assert r1.json()["decision"] == "PASS_AUTO"
-        assert r2.json()["decision"] == "PASS_AUTO"
+        assert r1.json()["decision"] == "REQUIRE_HITL"
+        assert r2.json()["decision"] == "REQUIRE_HITL"
         assert r1.json()["draft"]["tx_id"] == r2.json()["draft"]["tx_id"]
+        assert r1.json()["draft"]["status"] == "DRAFT"
 
         balance = db.execute(
             "SELECT balance FROM users WHERE user_id = ?", (DEMO_USER_ID,)
         ).fetchone()[0]
-        assert balance == 10_000_000 - 50_000
+        assert balance == 10_000_000
 
     def test_confirm_twice_deducts_balance_once(self, client, db):
         """Confirm 2 lần trên cùng draft chỉ trừ tiền 1 lần (tutorial mục 5)."""
@@ -346,19 +347,19 @@ class TestOcrAlwaysHitl:
 # (5) NGƯỠNG SINH TRẮC HỌC / PIN NHNN (>10TR/LẦN, >20TR/NGÀY)
 # ===========================================================================
 class TestNhnnThreshold:
-    @pytest.mark.parametrize(("daily_total", "amount", "expected", "reason"), [
-        (0, NHNN_SINGLE_TX_LIMIT - 1, "PASS_AUTO", None),
-        (0, NHNN_SINGLE_TX_LIMIT, "PASS_AUTO", None),
-        (0, NHNN_SINGLE_TX_LIMIT + 1, "REQUIRE_HITL", "NHNN_SINGLE_TX_LIMIT"),
-        (15_000_000, NHNN_DAILY_TX_LIMIT - 15_000_001, "PASS_AUTO", None),
-        (15_000_000, NHNN_DAILY_TX_LIMIT - 15_000_000, "PASS_AUTO", None),
-        (15_000_000, NHNN_DAILY_TX_LIMIT - 14_999_999, "REQUIRE_HITL", "NHNN_DAILY_TX_LIMIT"),
+    @pytest.mark.parametrize(("daily_total", "amount", "reason"), [
+        (0, NHNN_SINGLE_TX_LIMIT - 1, None),
+        (0, NHNN_SINGLE_TX_LIMIT, None),
+        (0, NHNN_SINGLE_TX_LIMIT + 1, "NHNN_SINGLE_TX_LIMIT"),
+        (15_000_000, NHNN_DAILY_TX_LIMIT - 15_000_001, None),
+        (15_000_000, NHNN_DAILY_TX_LIMIT - 15_000_000, None),
+        (15_000_000, NHNN_DAILY_TX_LIMIT - 14_999_999, "NHNN_DAILY_TX_LIMIT"),
     ])
-    def test_excel_threshold_boundaries(self, db, daily_total, amount, expected, reason):
+    def test_excel_threshold_boundaries(self, db, daily_total, amount, reason):
         with transaction(db):
             db.execute(
                 """UPDATE users
-                   SET balance = 50000000, auto_approve_limit = 30000000, daily_transferred = ?
+                   SET balance = 50000000, daily_transferred = ?
                    WHERE user_id = ?""",
                 (daily_total, DEMO_USER_ID),
             )
@@ -371,13 +372,15 @@ class TestNhnnThreshold:
             source_type="CHAT_CONTACT",
             contact_id="C_001",
         )
-        assert resp.decision == expected
+        assert resp.decision == "REQUIRE_HITL"
         assert resp.draft is not None
-        assert resp.draft.status == ("DRAFT" if reason else "COMPLETED")
+        assert resp.draft.status == "DRAFT"
         if reason:
             assert any(reason in item for item in resp.xai_reasons)
+        else:
+            assert any("HITL_REQUIRED" in item for item in resp.xai_reasons)
 
-    def test_below_all_limits_trusted_contact_is_pass_auto(self, db):
+    def test_small_transfer_still_requires_hitl_without_auto_debit(self, db):
         resp = create_draft_transfer(
             db,
             intent_id=str(uuid4()),
@@ -386,9 +389,11 @@ class TestNhnnThreshold:
             source_type="CHAT_CONTACT",
             contact_id="C_001",
         )
-        assert resp.decision == "PASS_AUTO"
-        assert resp.draft is not None and resp.draft.status == "COMPLETED"
-        assert resp.new_balance == 9_900_000
+        assert resp.decision == "REQUIRE_HITL"
+        assert resp.draft is not None and resp.draft.status == "DRAFT"
+        assert resp.new_balance is None
+        bal = db.execute("SELECT balance FROM users WHERE user_id = ?", (DEMO_USER_ID,)).fetchone()[0]
+        assert bal == 10_000_000
 
 
 # ===========================================================================
@@ -528,8 +533,8 @@ class TestMemoryPoisoningDefense:
         ).fetchone()[0]
         assert cnt_after == 1
 
-    def test_pass_auto_never_commits_alias(self, db):
-        """PASS_AUTO không yêu cầu PIN -> tuyệt đối không tự lưu alias."""
+    def test_small_transfer_draft_never_commits_alias_before_pin(self, db):
+        """Chưa xác nhận PIN -> tuyệt đối không tự lưu alias kể cả giao dịch nhỏ."""
         resp = create_draft_transfer(
             db,
             intent_id=str(uuid4()),
@@ -539,7 +544,7 @@ class TestMemoryPoisoningDefense:
             contact_id="C_001",
             suggested_alias="auto alias",
         )
-        assert resp.decision == "PASS_AUTO"
+        assert resp.decision == "REQUIRE_HITL"
         cnt = db.execute(
             "SELECT COUNT(*) FROM contact_aliases WHERE alias_norm = 'auto alias'"
         ).fetchone()[0]
@@ -836,10 +841,11 @@ class TestDeterministicNaturalConversation:
         )
         assert r2.status_code == 200
         b2 = r2.json()
-        assert b2["decision"] == "PASS_AUTO"
+        assert b2["decision"] == "REQUIRE_HITL"
         assert b2["draft"]["recipient_name"] == "Nguyễn Văn Nam"
         assert b2["draft"]["amount"] == 100_000
-        assert b2["new_balance"] == 9_900_000
+        assert b2["draft"]["status"] == "DRAFT"
+        assert b2["new_balance"] is None
 
     def test_existing_contact_raw_account_omits_suggested_alias(self, client):
         res = client.post(

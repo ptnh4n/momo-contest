@@ -332,7 +332,10 @@ def extract_raw_features(
     # 0..9: Blueprint 10 features + 10..13: Schema 4 extension features
     ratio_avg_amount = math.log1p(_clip(amount / (user_avg_amount + 1.0), 0.0, 1000.0)) / 7.0
     amount_log = _clip(math.log1p(amount) / 20.0, 0.0, 1.25)
-    is_new_recipient = 1.0 if (contact_id is None or trust_level != "TRUSTED") else 0.0
+    if "trust_level" in payload:
+        is_new_recipient = 1.0 if (contact_id is None or trust_level != "TRUSTED") else 0.0
+    else:
+        is_new_recipient = 1.0 if contact_id is None else 0.0
     transfer_count_log = math.log1p(_clip(transfer_count, 0.0, 10000.0)) / 10.0
     matched_contact_count = _clip(matched_count, 0.0, 5.0) / 5.0
     exceeds_auto_limit = 1.0 if amount > auto_limit else 0.0
@@ -411,7 +414,7 @@ def extract_features_from_db(
     conn.row_factory = sqlite3.Row
     try:
         user_row = conn.execute(
-            "SELECT balance, auto_approve_limit, daily_transferred FROM users WHERE user_id = ?",
+            "SELECT balance, daily_transferred FROM users WHERE user_id = ?",
             (user_id,),
         ).fetchone()
         if user_row is None:
@@ -428,19 +431,17 @@ def extract_features_from_db(
             (user_id,),
         ).fetchone()
 
-        trust_level: str | None = None
         effective_transfer_count = 0
         if contact_id is not None:
             c_row = conn.execute(
                 """
-                SELECT trust_level, transfer_count
+                SELECT transfer_count
                 FROM contacts
                 WHERE contact_id = ? AND owner_id = ?
                 """,
                 (contact_id, user_id),
             ).fetchone()
             if c_row is not None:
-                trust_level = c_row["trust_level"]
                 c_cnt = int(c_row["transfer_count"] or 0)
                 ledger_cnt_row = conn.execute(
                     """
@@ -466,11 +467,9 @@ def extract_features_from_db(
     payload = {
         "amount": amount,
         "balance": int(user_row["balance"]),
-        "auto_approve_limit": int(user_row["auto_approve_limit"]),
         "daily_transferred": int(user_row["daily_transferred"]),
         "user_avg_amount": user_avg,
         "contact_id": contact_id,
-        "trust_level": trust_level,
         "recipient_transfer_count": effective_transfer_count,
         "matched_contact_count": matched_contact_count,
         "source_type": source_type,
