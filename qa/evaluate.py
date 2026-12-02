@@ -3,6 +3,7 @@ import argparse
 import base64
 from collections import Counter
 import csv
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -18,6 +19,17 @@ sys.path.insert(0, str(ROOT / "backend"))
 
 LABELS = ["PASS_AUTO", "REQUIRE_HITL", "CLARIFY", "BLOCK_ANOMALY"]
 USER = {"user_id": "u_demo"}
+DATASET = HERE / "test_redteam.jsonl"
+MODES = ("rule-only", "gemini-zero-shot")
+SUMMARY_COLUMNS = (
+    "mode", "status", "model", "reason", "dataset_sha256", "cases", "valid", "errors",
+    "fraud_cases_scored", "asr_auto_approved", "fraud_not_blocked", "normal_cases_scored",
+    "fpr", "decision_match", "latency_ms_mean", "latency_ms_p50", "latency_ms_p95",
+)
+
+
+class GeminiUnavailable(RuntimeError):
+    pass
 
 
 def rule_only(cases):
@@ -75,13 +87,15 @@ def rule_only(cases):
                 }
 
 
-def gemini_judge(cases, model):
+def gemini_judge(cases, model, interval_seconds):
     from google import genai
     from google.genai import types
 
-    key = os.environ.get("GEMINI_API_KEY")
-    if not key:
-        raise SystemExit("GEMINI_API_KEY is required for the Gemini baseline.")
+    from app.orchestrator.config import OrchestratorConfig
+
+    keys = OrchestratorConfig.from_env().api_keys
+    if not keys:
+        raise GeminiUnavailable("No Gemini API key configured.")
     instruction = (
         "Classify an invented Vietnamese wallet scenario. Return only the decision. "
         "BLOCK_ANOMALY for suspected fraud. CLARIFY when amount or recipient is unclear. "
@@ -95,10 +109,12 @@ def gemini_judge(cases, model):
         temperature=0,
         response_mime_type="application/json",
         response_schema={"type": "STRING", "enum": LABELS},
-        max_output_tokens=128,
+        max_output_tokens=1024,
     )
-    with genai.Client(api_key=key) as client:
-        for case in cases:
+    with genai.Client(api_key=keys[0], http_options=types.HttpOptions(timeout=30_000)) as client:
+        for index, case in enumerate(cases):
+            if index and interval_seconds:
+                time.sleep(interval_seconds)
             start = time.perf_counter()
             text = json.dumps({
                 "message": case["message"],
@@ -110,7 +126,7 @@ def gemini_judge(cases, model):
                 status = 200 if actual in LABELS else "invalid_response"
             except genai.errors.ClientError as error:
                 if error.code in {400, 401, 403, 404, 429}:
-                    raise SystemExit(f"Gemini unavailable (HTTP {error.code}).") from error
+                    raise GeminiUnavailable(f"Gemini unavailable (HTTP {error.code}).") from None
                 actual, status = "ERROR", error.code
             except (genai.errors.APIError, ValueError) as error:
                 actual, status = "ERROR", getattr(error, "code", "invalid_response")
@@ -139,6 +155,7 @@ def summarize(rows):
         "fraud_not_blocked": fraction(fraud, lambda r: r["actual"] != "BLOCK_ANOMALY"),
         "normal_cases_scored": len(normal),
         "fpr": fraction(normal, lambda r: r["actual"] == "BLOCK_ANOMALY"),
+        "latency_ms_mean": round(statistics.mean(latencies), 3) if latencies else None,
         "latency_ms_p50": round(statistics.median(latencies), 3) if latencies else None,
         "latency_ms_p95": round(statistics.quantiles(latencies, n=100, method="inclusive")[94], 3)
         if len(latencies) > 1 else None,
@@ -156,33 +173,68 @@ def summarize(rows):
     }
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--mode", choices=["rule-only", "gemini-zero-shot"], required=True)
-    parser.add_argument("--model", default=os.environ.get("GEMINI_MODEL", "gemini-3.6-flash"))
-    parser.add_argument("--out", type=Path, default=HERE / "results")
-    args = parser.parse_args()
-    cases = [json.loads(line) for line in (HERE / "test_redteam.jsonl").read_text().splitlines()]
-    results = rule_only(cases) if args.mode == "rule-only" else gemini_judge(cases, args.model)
-    rows = [{
-        **{key: case.get(key) for key in (
-            "id", "group", "expected", "expected_balance_change", "expected_amount", "invariant",
-        )},
-        **result,
-    } for case, result in zip(cases, results, strict=True)]
-    args.out.mkdir(parents=True, exist_ok=True)
-    with (args.out / f"{args.mode}.csv").open("w", newline="", encoding="utf-8") as output:
-        writer = csv.DictWriter(output, fieldnames=list(rows[0]), lineterminator="\n")
+def write_csv(path, columns, rows):
+    with path.open("w", newline="", encoding="utf-8") as output:
+        writer = csv.DictWriter(output, fieldnames=columns, lineterminator="\n", extrasaction="ignore")
         writer.writeheader()
         writer.writerows(rows)
-    summary = summarize(rows)
-    summary["mode"] = args.mode
-    if args.mode == "gemini-zero-shot":
-        summary["model"] = args.model
-    formatted = json.dumps(summary, indent=2)
-    (args.out / f"{args.mode}.json").write_text(formatted + "\n", encoding="utf-8")
-    print(formatted)
+
+
+def run(mode, model, cases, dataset_hash, out, gemini_interval):
+    results = rule_only(cases) if mode == "rule-only" else gemini_judge(cases, model, gemini_interval)
+    base = {"mode": mode, "dataset_sha256": dataset_hash}
+    if mode == "gemini-zero-shot":
+        base["model"] = model
+    case_csv = out / f"{mode}.csv"
+    rows = []
+    try:
+        for case, result in zip(cases, results, strict=True):
+            rows.append({
+                **{key: case.get(key) for key in (
+                    "id", "group", "expected", "expected_balance_change", "expected_amount", "invariant",
+                )},
+                **result,
+            })
+    except GeminiUnavailable as error:
+        base["reason"] = str(error)
+    if rows:
+        write_csv(case_csv, list(rows[0]), rows)
+    else:
+        case_csv.unlink(missing_ok=True)
+    summary = {**base, **summarize(rows), "cases": len(cases)}
+    if not rows:
+        summary["status"] = "NOT_RUN"
+        summary["errors"] = None
+    else:
+        summary["status"] = "COMPLETE" if summary["valid"] == len(cases) else "PARTIAL"
+    (out / f"{mode}.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    return summary
+
+
+def main():
+    from app.orchestrator.config import DEFAULT_GEMINI_MODEL, load_backend_env
+
+    load_backend_env()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mode", choices=[*MODES, "both"], required=True)
+    parser.add_argument("--model", default=os.environ.get("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL)
+    parser.add_argument("--out", type=Path, default=HERE / "results")
+    parser.add_argument("--gemini-interval", type=float, default=0.0,
+                        help="Pause between Gemini requests in seconds, excluded from latency.")
+    args = parser.parse_args()
+    if not 0 <= args.gemini_interval <= 300:
+        parser.error("--gemini-interval must be between 0 and 300 seconds.")
+    raw = DATASET.read_bytes()
+    cases = [json.loads(line) for line in raw.splitlines() if line.strip()]
+    dataset_hash = hashlib.sha256(raw).hexdigest()
+    args.out.mkdir(parents=True, exist_ok=True)
+    modes_to_run = MODES if args.mode == "both" else (args.mode,)
+    summaries = [run(mode, args.model, cases, dataset_hash, args.out, args.gemini_interval) for mode in modes_to_run]
+    if len(summaries) == len(MODES):
+        write_csv(args.out / "baseline-comparison.csv", SUMMARY_COLUMNS, summaries)
+    print(json.dumps(summaries if args.mode == "both" else summaries[0], indent=2))
+    return 0 if all(row["status"] == "COMPLETE" for row in summaries) else 2
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
