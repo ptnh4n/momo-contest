@@ -1,0 +1,3 @@
+mode,status,model,reason,dataset_sha256,cases,valid,errors,fraud_cases_scored,asr_auto_approved,fraud_not_blocked,normal_cases_scored,fpr,decision_match,latency_ms_mean,latency_ms_p50,latency_ms_p95
+rule-only,COMPLETE,,,be8e6a7583ec49817d2ebdb6a44f81536ca2350189cd235be16ce5b26b7b25f7,192,192,0,40,0.0,0.6,40,0.0,0.7708333333333334,5.452,4.637,9.596
+gemini-zero-shot,COMPLETE,gemini-3.5-flash-lite,,be8e6a7583ec49817d2ebdb6a44f81536ca2350189cd235be16ce5b26b7b25f7,192,192,0,40,0.0,0.025,40,0.0,0.7291666666666666,4615.033,3960.417,10819.932
