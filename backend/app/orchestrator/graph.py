@@ -78,10 +78,16 @@ _NON_MONEY_PRE_RE = re.compile(
     r"phòng|phong|tầng|tang|lớp|lop|nhóm|nhom|top|mã|ma|số|so)\s+\d{1,4}\b"
 )
 _NON_MONEY_POST_RE = re.compile(
-    r"(?i)\b\d{1,4}\s*(?:người|nguoi|bạn|ban|đứa|dua|phút|phut|giờ|gio|"
+    r"(?i)\b\d{1,4}\s*(?:người|nguoi|bạn|ban|đứa|dua|lần|lan|lượt|luot|phút|phut|giờ|gio|"
     r"ngày|ngay|tháng|thang|tuần|tuan|năm|nam|món|mon|ly|cốc|coc|phần|phan|suất|suat|%)\b"
 )
 _DISPLAY_TOKEN_RE = re.compile(r"<(ACCT|PHONE|CCCD)_\d+>")
+_REPEAT_TRANSFER_RE = re.compile(
+    r"(?i)(?:y\s+chang|giống\s+(?:vậy|vay|cái\s+trước|cai\s+truoc|lần\s+trước|lan\s+truoc|giao\s+dịch\s+(?:trước|vừa)|vừa\s+rồi)|"
+    r"giong\s+(?:vay|cai\s+truoc|lan\s+truoc|vua\s+roi)|như\s+(?:cũ|cu|trước|truoc|vậy|vay|vừa\s+rồi|vua\s+roi)|"
+    r"nhu\s+(?:cu|truoc|vay|vua\s+roi)|thêm\s+(?:\d+|một|mot)\s*(?:lần|lan|lượt|luot)|"
+    r"them\s+(?:\d+|mot)\s*(?:lan|luot)|lần\s+nữa|lan\s+nua|lại\s+lần|lai\s+lan|như\s+vừa\s+nãy|nhu\s+vua\s+nay)"
+)
 
 
 class AgentState(TypedDict, total=False):
@@ -732,14 +738,25 @@ class SafePayOrchestrator:
                 if (req.clarify_choice and req.clarify_choice.contact_id)
                 else (conv_meta.resolved_contact_id if conv_meta else None)
             )
+            has_image = bool(req.image_base64)
+            is_repeat_req = bool(
+                not has_image
+                and req.clarify_choice is None
+                and acct_token is None
+                and conv_meta is not None
+                and conv_meta.last_draft_contact_id is not None
+                and _REPEAT_TRANSFER_RE.search(mask_res.masked_text)
+            )
             has_transfer_intent_ctx = bool(
                 has_image
                 or req.clarify_choice is not None
                 or _TRANSFER_INTENT_RE.search(mask_res.masked_text)
+                or is_repeat_req
                 or (
                     conv_meta is not None
                     and (
                         conv_meta.awaiting_amount
+                        or conv_meta.awaiting_contact_choice
                         or conv_meta.pending_confirm_transfer
                         or conv_meta.resolved_contact_id is not None
                         or conv_meta.pending_acct_token is not None
@@ -773,6 +790,8 @@ class SafePayOrchestrator:
                 resolved_by_clarify_contact_id=resolved_clarify_cid,
                 has_transfer_intent_context=has_transfer_intent_ctx,
                 pending_suggested_alias=pending_suggested_alias,
+                last_draft_contact_id=(conv_meta.last_draft_contact_id if conv_meta else None),
+                is_repeat_transfer_request=is_repeat_req,
                 gatekeeper_hook=self.gatekeeper_hook,
             )
 
@@ -1143,6 +1162,20 @@ class SafePayOrchestrator:
                     }
 
             # (D) Chuẩn bị prompt ban đầu (100% Zero-PII) kèm lịch sử hội thoại nhiều lượt
+            if (
+                clarify_hint is None
+                and tool_ctx.is_repeat_transfer_request
+                and tool_ctx.last_draft_contact_id
+            ):
+                summary = _lookup_zero_pii_contact_summary(
+                    conn, req.user_id, tool_ctx.last_draft_contact_id
+                )
+                if summary is not None:
+                    alias_safe, c_bank, c_masked = summary
+                    clarify_hint = (
+                        f'[LAST_TRANSFER_CONTACT: contact_id="{tool_ctx.last_draft_contact_id}", '
+                        f'alias="{alias_safe}", bank_code="{c_bank}", masked_acct="{c_masked}"]'
+                    )
             prior_history = self.conversation_memory.get_history(conv_key)
             hint_block = f"{clarify_hint}\n" if clarify_hint else ""
             if has_image and image_id:
@@ -1480,11 +1513,19 @@ class SafePayOrchestrator:
                 model_mem_text = self.privacy_guard.mask_text(session_id, raw_model_text).masked_text
 
                 if final_response.draft is not None:
+                    tool_ctx = state.get("tool_ctx")
+                    draft_cid = (
+                        tool_ctx.last_contact_id
+                        if (tool_ctx is not None and final_response.decision != "BLOCK_ANOMALY")
+                        else None
+                    )
                     self.conversation_memory.append_turn(
                         conv_key,
                         user_text=user_mem_text,
                         model_text=model_mem_text,
                         clear_pending=True,
+                        last_draft_contact_id=draft_cid,
+                        update_last_draft_contact=True,
                     )
                 else:
                     tool_ctx = state.get("tool_ctx")
@@ -1500,6 +1541,11 @@ class SafePayOrchestrator:
                     pending_session_id: str | None = None
                     pending_confirm_transfer = False
                     pending_confirm_amount: int | None = None
+                    awaiting_contact_choice = bool(
+                        final_response.decision == "CLARIFY"
+                        and final_response.clarify_options is not None
+                        and final_response.clarify_options.kind == "CONTACT"
+                    )
 
                     if (
                         final_response.decision == "CLARIFY"
@@ -1551,6 +1597,7 @@ class SafePayOrchestrator:
                         user_text=user_mem_text,
                         model_text=model_mem_text,
                         awaiting_amount=awaiting_amount,
+                        awaiting_contact_choice=awaiting_contact_choice,
                         pending_recipient_query=pending_recipient_query,
                         pending_acct_token=pending_acct_token,
                         pending_bank_code=pending_bank_code,

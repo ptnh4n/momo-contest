@@ -84,7 +84,7 @@ _NON_MONEY_PRE_RE = re.compile(
     r"phòng|phong|tầng|tang|lớp|lop|nhóm|nhom|top|mã|ma|số|so)\s+\d{1,4}\b"
 )
 _NON_MONEY_POST_RE = re.compile(
-    r"(?i)\b\d{1,4}\s*(?:người|nguoi|bạn|ban|đứa|dua|phút|phut|giờ|gio|"
+    r"(?i)\b\d{1,4}\s*(?:người|nguoi|bạn|ban|đứa|dua|lần|lan|lượt|luot|phút|phut|giờ|gio|"
     r"ngày|ngay|tháng|thang|tuần|tuan|năm|nam|món|mon|ly|cốc|coc|phần|phan|suất|suat|%)\b"
 )
 _GREETING_RE = re.compile(

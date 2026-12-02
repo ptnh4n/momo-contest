@@ -145,7 +145,7 @@ class TestFeatureSchemaContract(unittest.TestCase):
                 seed_demo(conn, DEMO_USER_ID)
                 day_utc = datetime(2026, 11, 25, 7, 0, tzinfo=timezone.utc)  # 14:00 VN
 
-                # C_001: Nam (TRUSTED, 1 seeded completed tx)
+                # C_001: Nam (danh bạ đã lưu, 1 giao dịch mẫu)
                 raw_nam, vec_nam = extract_features_from_db(
                     conn,
                     user_id=DEMO_USER_ID,
@@ -164,7 +164,7 @@ class TestFeatureSchemaContract(unittest.TestCase):
                 self.assertEqual(raw_nam["is_ocr_source"], 0.0)
                 self.assertEqual(raw_nam["has_ambiguous_amount"], 0.0)
 
-                # C_002: sếp Hùng (TRUSTED, 0 tx) -> must still be TRUSTED (is_new_recipient=0)
+                # C_002: sếp Hùng (danh bạ đã lưu, 0 tx) -> is_new_recipient=0
                 raw_sep, _ = extract_features_from_db(
                     conn,
                     user_id=DEMO_USER_ID,
@@ -178,7 +178,7 @@ class TestFeatureSchemaContract(unittest.TestCase):
                 self.assertEqual(raw_sep["is_new_recipient"], 0.0)
                 self.assertEqual(raw_sep["exceeds_auto_limit"], 1.0)
 
-                # C_003: Minh (NEW, ambiguous 2 matches)
+                # C_003: Minh (danh bạ đã lưu, trùng 2 người, số tiền mơ hồ)
                 raw_minh, _ = extract_features_from_db(
                     conn,
                     user_id=DEMO_USER_ID,
@@ -189,7 +189,7 @@ class TestFeatureSchemaContract(unittest.TestCase):
                     now_utc=day_utc,
                     message="chuyển 200 cho Minh",
                 )
-                self.assertEqual(raw_minh["is_new_recipient"], 1.0)
+                self.assertEqual(raw_minh["is_new_recipient"], 0.0)
                 self.assertAlmostEqual(raw_minh["matched_contact_count"], 0.4, places=5)
                 self.assertEqual(raw_minh["has_ambiguous_amount"], 1.0)
 

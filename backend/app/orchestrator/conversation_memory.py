@@ -27,8 +27,10 @@ class ConversationState:
     resolved_contact_id: str | None = None
     pending_session_id: str | None = None
     awaiting_amount: bool = False
+    awaiting_contact_choice: bool = False
     pending_confirm_transfer: bool = False
     pending_confirm_amount: int | None = None
+    last_draft_contact_id: str | None = None
     expires_at: float = 0.0
 
 
@@ -76,8 +78,10 @@ class ConversationMemoryStore:
                 resolved_contact_id=st.resolved_contact_id,
                 pending_session_id=st.pending_session_id,
                 awaiting_amount=st.awaiting_amount,
+                awaiting_contact_choice=st.awaiting_contact_choice,
                 pending_confirm_transfer=st.pending_confirm_transfer,
                 pending_confirm_amount=st.pending_confirm_amount,
+                last_draft_contact_id=st.last_draft_contact_id,
                 expires_at=st.expires_at,
             )
 
@@ -88,6 +92,7 @@ class ConversationMemoryStore:
         user_text: str,
         model_text: str,
         awaiting_amount: bool = False,
+        awaiting_contact_choice: bool = False,
         pending_recipient_query: str | None = None,
         pending_acct_token: str | None = None,
         pending_bank_code: str | None = None,
@@ -96,6 +101,8 @@ class ConversationMemoryStore:
         pending_session_id: str | None = None,
         pending_confirm_transfer: bool = False,
         pending_confirm_amount: int | None = None,
+        last_draft_contact_id: str | None = None,
+        update_last_draft_contact: bool = False,
         clear_pending: bool = False,
     ) -> None:
         with self._lock:
@@ -116,6 +123,7 @@ class ConversationMemoryStore:
 
             if clear_pending:
                 st.awaiting_amount = False
+                st.awaiting_contact_choice = False
                 st.pending_recipient_query = None
                 st.pending_acct_token = None
                 st.pending_bank_code = None
@@ -126,6 +134,7 @@ class ConversationMemoryStore:
                 st.pending_confirm_amount = None
             else:
                 st.awaiting_amount = awaiting_amount
+                st.awaiting_contact_choice = awaiting_contact_choice
                 st.pending_recipient_query = pending_recipient_query
                 st.pending_acct_token = pending_acct_token
                 st.pending_bank_code = pending_bank_code
@@ -134,6 +143,9 @@ class ConversationMemoryStore:
                 st.pending_session_id = pending_session_id
                 st.pending_confirm_transfer = pending_confirm_transfer
                 st.pending_confirm_amount = pending_confirm_amount
+
+            if update_last_draft_contact:
+                st.last_draft_contact_id = last_draft_contact_id
 
             st.expires_at = self._clock() + self._ttl_seconds
 

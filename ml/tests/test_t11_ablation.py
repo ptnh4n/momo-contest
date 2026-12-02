@@ -98,11 +98,11 @@ class TestT11Ablation(unittest.TestCase):
         try:
             fixed_now = datetime(2026, 11, 30, 7, 0, 0, tzinfo=timezone.utc)
             u_row = conn.execute(
-                "SELECT balance, auto_approve_limit, daily_transferred FROM users WHERE user_id = ?",
+                "SELECT balance, daily_transferred FROM users WHERE user_id = ?",
                 (DEMO_USER_ID,),
             ).fetchone()
             c_row = conn.execute(
-                "SELECT trust_level, transfer_count FROM contacts WHERE contact_id = ? AND owner_id = ?",
+                "SELECT transfer_count FROM contacts WHERE contact_id = ? AND owner_id = ?",
                 ("C_001", DEMO_USER_ID),
             ).fetchone()
             tx_row = conn.execute(
@@ -117,11 +117,9 @@ class TestT11Ablation(unittest.TestCase):
             raw_payload = {
                 "amount": 50_000,
                 "balance": int(u_row["balance"]),
-                "auto_approve_limit": int(u_row["auto_approve_limit"]),
                 "daily_transferred": int(u_row["daily_transferred"]),
                 "user_avg_amount": float(tx_row["avg_amt"]) if tx_row["tx_cnt"] > 0 else None,
                 "contact_id": "C_001",
-                "trust_level": c_row["trust_level"],
                 "recipient_transfer_count": max(int(c_row["transfer_count"]), int(c_ledger_cnt)),
                 "matched_contact_count": 1,
                 "now_utc": fixed_now,

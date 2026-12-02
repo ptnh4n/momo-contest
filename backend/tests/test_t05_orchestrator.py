@@ -1554,3 +1554,162 @@ class TestConversationalAndMultiTurnMemory:
 
         gen_lite = client._build_config(tools, "gemini-3.5-flash-lite")
         assert gen_lite.thinking_config is None
+
+    def test_repeat_transfer_one_more_time_not_ambiguous_currency_and_reuses_disambiguated_contact(
+        self, db_file
+    ):
+        turns = [
+            # Turn 1: "Minh á" -> lookup_contact("Minh") -> AMBIGUOUS_CONTACT (2 Minh)
+            PlannerTurnResult(tool_calls=[ToolCall("lookup_contact", {"query": "Minh"})]),
+            PlannerTurnResult(text="Có 2 người tên Minh, bạn chọn ai ạ?"),
+            # Turn 2: "222 nha" -> user gõ tay chọn 3 số cuối thay vì bấm nút -> tạo thẳng draft (không hỏi Đồng ý)
+            PlannerTurnResult(tool_calls=[ToolCall("lookup_contact", {"query": "Minh"})]),
+            PlannerTurnResult(
+                tool_calls=[
+                    ToolCall(
+                        "create_draft_transfer",
+                        {
+                            "intent_id": "ignored",
+                            "recipient_ref": "C_003",
+                            "bank_code": "TCB",
+                            "amount": 20_000,
+                            "source_type": "CHAT_CONTACT",
+                        },
+                    )
+                ]
+            ),
+            # Turn 3: "chuyển thêm 1 lần y chang vậy nữa đi" -> không bị bắt lỗi '1' mơ hồ, vẫn dùng C_003 kể cả khi LLM gọi lookup_contact("Minh")
+            PlannerTurnResult(tool_calls=[ToolCall("lookup_contact", {"query": "Minh"})]),
+            PlannerTurnResult(
+                tool_calls=[
+                    ToolCall(
+                        "create_draft_transfer",
+                        {
+                            "intent_id": "ignored",
+                            "recipient_ref": "C_003",
+                            "bank_code": "TCB",
+                            "amount": 20_000,
+                            "source_type": "CHAT_CONTACT",
+                        },
+                    )
+                ]
+            ),
+            # Turn 4: lệnh mới mơ hồ "chuyển 500k cho Minh" -> vẫn phải ép CLARIFY AMBIGUOUS_CONTACT
+            PlannerTurnResult(tool_calls=[ToolCall("lookup_contact", {"query": "Minh"})]),
+            PlannerTurnResult(
+                tool_calls=[
+                    ToolCall(
+                        "create_draft_transfer",
+                        {
+                            "intent_id": "ignored",
+                            "recipient_ref": "C_003",
+                            "bank_code": "TCB",
+                            "amount": 500_000,
+                            "source_type": "CHAT_CONTACT",
+                        },
+                    )
+                ]
+            ),
+        ]
+        app, _orch, planner, audit_log, _guard = _build_test_harness(db_file, turns)
+        conv_id = "orch-repeat-minh"
+
+        with TestClient(app) as client:
+            r1 = client.post(
+                "/api/chat",
+                json={
+                    "user_id": DEMO_USER_ID,
+                    "intent_id": str(uuid4()),
+                    "conversation_id": conv_id,
+                    "message": "Minh á",
+                },
+            )
+            assert r1.status_code == 200
+            b1 = r1.json()
+            assert b1["decision"] == "CLARIFY"
+            assert b1["clarify_options"]["kind"] == "CONTACT"
+
+            r2 = client.post(
+                "/api/chat",
+                json={
+                    "user_id": DEMO_USER_ID,
+                    "intent_id": str(uuid4()),
+                    "conversation_id": conv_id,
+                    "message": "222 nha",
+                },
+            )
+            assert r2.status_code == 200
+            b2 = r2.json()
+            assert b2["decision"] == "REQUIRE_HITL"
+            assert "TRANSFER_INTENT_CONFIRMATION" not in b2["xai_reasons"]
+            assert b2["draft"]["recipient_account"] == "9001112222"
+            assert b2["draft"]["amount"] == 20_000
+
+            r3 = client.post(
+                "/api/chat",
+                json={
+                    "user_id": DEMO_USER_ID,
+                    "intent_id": str(uuid4()),
+                    "conversation_id": conv_id,
+                    "message": "chuyển thêm 1 lần y chang vậy nữa đi",
+                },
+            )
+            assert r3.status_code == 200
+            b3 = r3.json()
+            assert b3["decision"] == "REQUIRE_HITL"
+            assert "AMBIGUOUS_CURRENCY_UNIT" not in b3["xai_reasons"]
+            assert b3["draft"]["recipient_account"] == "9001112222"
+            assert b3["draft"]["amount"] == 20_000
+            assert b3["draft"]["tx_id"] != b2["draft"]["tx_id"]
+
+            # Kiểm tra prompt lượt 3 có gắn [LAST_TRANSFER_CONTACT: contact_id="C_003"...] chuẩn Zero-PII
+            repeat_prompts = [
+                h for h in planner.calls if any("y chang" in str(m.get("text", "")) for m in h)
+            ]
+            assert repeat_prompts
+            assert any(
+                '[LAST_TRANSFER_CONTACT: contact_id="C_003"' in str(m.get("text", ""))
+                for m in repeat_prompts[-1]
+            )
+
+            r4 = client.post(
+                "/api/chat",
+                json={
+                    "user_id": DEMO_USER_ID,
+                    "intent_id": str(uuid4()),
+                    "conversation_id": conv_id,
+                    "message": "chuyển 500k cho Minh",
+                },
+            )
+            assert r4.status_code == 200
+            b4 = r4.json()
+            assert b4["decision"] == "CLARIFY"
+            assert "AMBIGUOUS_CONTACT: Có từ 2 danh bạ khớp từ khóa." in b4["xai_reasons"]
+            assert b4["draft"] is None
+
+        assert len(audit_log.entries()) > 0
+
+    def test_non_money_count_1_lan_not_flagged_ambiguous_currency(self, db_file):
+        turns = [
+            PlannerTurnResult(text="Bạn muốn chuyển bao nhiêu và cho ai ạ?"),
+            PlannerTurnResult(text="Bạn muốn chuyển giống giao dịch nào ạ?"),
+        ]
+        app, _orch, _planner, _audit_log, _guard = _build_test_harness(db_file, turns)
+
+        with TestClient(app) as client:
+            for msg in (
+                "chuyển thêm 1 lần y chang vậy nữa đi",
+                "gửi lại 2 lượt như cũ",
+            ):
+                resp = client.post(
+                    "/api/chat",
+                    json={
+                        "user_id": DEMO_USER_ID,
+                        "intent_id": str(uuid4()),
+                        "conversation_id": str(uuid4()),
+                        "message": msg,
+                    },
+                )
+                assert resp.status_code == 200
+                body = resp.json()
+                assert "AMBIGUOUS_CURRENCY_UNIT: Số tiền không kèm đơn vị rõ ràng." not in body["xai_reasons"]

@@ -225,11 +225,14 @@ class ToolExecutionContext:
     resolved_by_clarify_contact_id: str | None = None
     has_transfer_intent_context: bool = False
     pending_suggested_alias: str | None = None
+    last_draft_contact_id: str | None = None
+    is_repeat_transfer_request: bool = False
 
     ocr_used: bool = False
     last_lookup_query: str | None = None
     last_lookup_matches: list[dict[str, str]] = field(default_factory=list)
     last_fuzzy_matches: list[dict[str, str]] = field(default_factory=list)
+    recent_tx_contact_ids: set[str] = field(default_factory=set)
     pending_confirm_transfer: bool = False
     pending_confirm_amount: int | None = None
     draft_response: ChatResponse | None = None
@@ -359,6 +362,8 @@ class ToolRegistry:
         txs: list[dict[str, Any]] = []
         for row in rows:
             cid = row["contact_id"]
+            if cid:
+                ctx.recent_tx_contact_ids.add(str(cid))
             alias_label = row["recipient_name"]
             if cid:
                 a_row = ctx.conn.execute(
@@ -513,7 +518,14 @@ class ToolRegistry:
             and any(m["contact_id"] == recipient_ref for m in ctx.last_lookup_matches)
         ):
             chosen = next(m for m in ctx.last_lookup_matches if m["contact_id"] == recipient_ref)
-            if not _is_disambiguated_in_message(ctx.masked_user_message, chosen, ctx.last_lookup_matches):
+            repeat_disambiguated = ctx.is_repeat_transfer_request and (
+                ctx.last_draft_contact_id == recipient_ref
+                or recipient_ref in ctx.recent_tx_contact_ids
+            )
+            if (
+                not repeat_disambiguated
+                and not _is_disambiguated_in_message(ctx.masked_user_message, chosen, ctx.last_lookup_matches)
+            ):
                 ctx.clarify_store.put(
                     ctx.intent_id,
                     _PendingClarify(

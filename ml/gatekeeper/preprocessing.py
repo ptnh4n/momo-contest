@@ -54,7 +54,7 @@ _TRAILING_TRANSFER_VERB_RE = re.compile(
 )
 _POST_UNIT_RE = re.compile(
     r"^\s*(?:k\b|tr\b|triệu|trieu|nghìn|nghin|ngàn|ngan|đ\b|d\b|đồng|dong|vnd|vnđ|"
-    r"củ|cu\b|lít|lit\b|xị|xi\b|%|người|nguoi|bạn|ban|đứa|dua|phút|phut|giờ|gio|h\b|"
+    r"củ|cu\b|lít|lit\b|xị|xi\b|%|người|nguoi|bạn|ban|đứa|dua|lần|lan|lượt|luot|phút|phut|giờ|gio|h\b|"
     r"ngày|ngay|tháng|thang|tuần|tuan|năm|nam|món|mon|ly\b|cốc|coc|phần|phan|suất|suat)",
     re.IGNORECASE,
 )
