@@ -1,0 +1,215 @@
+{
+  "schema": "ppt-master.pptx-postflight-report.v1",
+  "status": "passed",
+  "output": {
+    "path": "C:\\Users\\Kiet\\AppData\\Local\\Temp\\SafePay_Agent_MoMo_Contest.pptx",
+    "bytes": 119131
+  },
+  "source": {
+    "svg_slide_count": 10,
+    "layout_definition_count": 0,
+    "fingerprint": {
+      "algorithm": "sha256",
+      "digest": "b65477cefd2e444c3b7dd3f9d3a90290f48723486672c735b0408b97a4696d4c",
+      "file_count": 10,
+      "files": [
+        {
+          "file": "01_cover.svg",
+          "sha256": "b0b677456f600fd4a3ce6fde41ed80e45979d0941d828fab940f6222c1ae49f1"
+        },
+        {
+          "file": "02_problem_threat_model.svg",
+          "sha256": "440def1e1203ece240b027f9d9de10fa9ba835369ac05a16625eaccd087cdb27"
+        },
+        {
+          "file": "03_system_architecture.svg",
+          "sha256": "2433d430297c6df3a1e97c1582765ea82bc1990286e75b35419f1bef1989a901"
+        },
+        {
+          "file": "04_privacy_memory_security.svg",
+          "sha256": "9038f10824ecf980e9983007d282fcc2bab974db38ded9fcbb0269f7ce6d1fb3"
+        },
+        {
+          "file": "05_dual_checkpoint_langgraph.svg",
+          "sha256": "aa17d779252b1e1fd4a76e604eb86087e42b809385eedbf1c17cae6c3dd4c2f5"
+        },
+        {
+          "file": "06_gatekeeper_ml_architecture.svg",
+          "sha256": "f4a03bd57fbbe1db335e79b525b18a64d290ebbc50e1b43a57b63994158d100e"
+        },
+        {
+          "file": "07_ablation_redteam_results.svg",
+          "sha256": "84db0d66db39ba353969c8f0a842e857e7e2f7d2c2358f5fe4f755f7719df7b4"
+        },
+        {
+          "file": "08_latency_calibration_qa.svg",
+          "sha256": "86e0b23f306ccc1544e7af9be21cef5fe18f797d96a6b77462378896b6f5aacc"
+        },
+        {
+          "file": "09_live_demo_ux.svg",
+          "sha256": "bf529169d6e8b689ca884e1feb1df43121203ea441ddcceef419e6eaaa22b9e2"
+        },
+        {
+          "file": "10_roadmap_closing.svg",
+          "sha256": "119c94260ffc5169df3270c967e1d83810576cec79c9dff4a824b4c5918d070b"
+        }
+      ]
+    },
+    "authoring_roundtrip": null
+  },
+  "package": {
+    "zip_integrity": "passed",
+    "corrupt_member": null,
+    "slides": 10,
+    "notes": 10,
+    "masters": 1,
+    "layouts": 1
+  },
+  "checks": {
+    "zip_integrity": "passed",
+    "slide_count": "passed",
+    "internal_relationships": "enforced-at-build",
+    "structured_package": "not-applicable",
+    "transitions": "enforced-at-build",
+    "animations": "enforced-at-build",
+    "project_svg_contract": "enforced-at-build",
+    "compatibility_normalization": "not-applicable",
+    "authoring_roundtrip": "not-applicable",
+    "quality_gate": "passed",
+    "quality_warnings": "passed",
+    "template_tokens": "passed",
+    "external_images": "passed",
+    "font_portability": "passed"
+  },
+  "quality": {
+    "status": "loaded",
+    "path": "c:\\Users\\Kiet\\OneDrive\\Documents\\momo-contest\\slides\\validation\\svg_quality_report.json",
+    "schema": "ppt-master.svg-quality-report.v1",
+    "stage": "final",
+    "source_match": "passed",
+    "source_fingerprint": {
+      "algorithm": "sha256",
+      "digest": "b65477cefd2e444c3b7dd3f9d3a90290f48723486672c735b0408b97a4696d4c",
+      "file_count": 10,
+      "files": [
+        {
+          "file": "01_cover.svg",
+          "sha256": "b0b677456f600fd4a3ce6fde41ed80e45979d0941d828fab940f6222c1ae49f1"
+        },
+        {
+          "file": "02_problem_threat_model.svg",
+          "sha256": "440def1e1203ece240b027f9d9de10fa9ba835369ac05a16625eaccd087cdb27"
+        },
+        {
+          "file": "03_system_architecture.svg",
+          "sha256": "2433d430297c6df3a1e97c1582765ea82bc1990286e75b35419f1bef1989a901"
+        },
+        {
+          "file": "04_privacy_memory_security.svg",
+          "sha256": "9038f10824ecf980e9983007d282fcc2bab974db38ded9fcbb0269f7ce6d1fb3"
+        },
+        {
+          "file": "05_dual_checkpoint_langgraph.svg",
+          "sha256": "aa17d779252b1e1fd4a76e604eb86087e42b809385eedbf1c17cae6c3dd4c2f5"
+        },
+        {
+          "file": "06_gatekeeper_ml_architecture.svg",
+          "sha256": "f4a03bd57fbbe1db335e79b525b18a64d290ebbc50e1b43a57b63994158d100e"
+        },
+        {
+          "file": "07_ablation_redteam_results.svg",
+          "sha256": "84db0d66db39ba353969c8f0a842e857e7e2f7d2c2358f5fe4f755f7719df7b4"
+        },
+        {
+          "file": "08_latency_calibration_qa.svg",
+          "sha256": "86e0b23f306ccc1544e7af9be21cef5fe18f797d96a6b77462378896b6f5aacc"
+        },
+        {
+          "file": "09_live_demo_ux.svg",
+          "sha256": "bf529169d6e8b689ca884e1feb1df43121203ea441ddcceef419e6eaaa22b9e2"
+        },
+        {
+          "file": "10_roadmap_closing.svg",
+          "sha256": "119c94260ffc5169df3270c967e1d83810576cec79c9dff4a824b4c5918d070b"
+        }
+      ]
+    },
+    "summary": {
+      "total": 10,
+      "passed": 10,
+      "warnings": 0,
+      "errors": 0
+    },
+    "categories": {
+      "blocking": {
+        "count": 0,
+        "issues": []
+      },
+      "introduced": {
+        "count": 0,
+        "issues": []
+      },
+      "inherited": {
+        "count": 0,
+        "issues": []
+      },
+      "source-import": {
+        "count": 0,
+        "summary": {
+          "warning_count": 0,
+          "by_code": {}
+        }
+      }
+    }
+  },
+  "resources": {
+    "unresolved_template_tokens": [],
+    "fonts": {
+      "stacks": [
+        "Consolas, monospace",
+        "Segoe UI, Arial, sans-serif"
+      ],
+      "generic_only_stacks": [],
+      "unsafe_exported_faces": []
+    },
+    "images": {
+      "data_uri": 0,
+      "local": 0,
+      "external": 0,
+      "external_references": []
+    }
+  },
+  "export_policy": {
+    "project_svg_contract": "strict",
+    "dangerous_normalization_count": 0
+  },
+  "deck_motion": {
+    "transition": {
+      "effect": "fade",
+      "effect_options": {},
+      "duration": 0.4,
+      "auto_advance": null,
+      "sound": null
+    },
+    "animation": {
+      "effect": "none",
+      "effect_request": null,
+      "duration": 0.4,
+      "stagger": 0.5,
+      "trigger": "after-previous"
+    },
+    "cli_overrides": {
+      "transition": false,
+      "transition_duration": false,
+      "auto_advance": false,
+      "transition_sound": false,
+      "animation": false,
+      "animation_duration": false,
+      "animation_stagger": false,
+      "animation_trigger": false
+    },
+    "narration_timings": false
+  },
+  "backup_path": null,
+  "conversion_trace_path": null
+}

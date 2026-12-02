@@ -1,0 +1,175 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" lang="vi-VN" data-pptx-page-role="content" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <linearGradient id="topAccent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#A50064"/>
+      <stop offset="100%" stop-color="#D82D8B"/>
+    </linearGradient>
+  </defs>
+
+  <rect id="bg" data-pptx-role="background" x="0" y="0" width="1280" height="720" fill="#F8FAFC"/>
+  <rect id="top-stripe" data-pptx-role="decoration" x="0" y="0" width="1280" height="5" fill="url(#topAccent)"/>
+
+  <!-- Header -->
+  <g id="header" data-pptx-bounds="48 22 1184 74">
+    <rect x="48" y="22" width="392" height="24" rx="12" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1"/>
+    <text x="62" y="38" font-size="11" font-weight="bold" fill="#1D4ED8" letter-spacing="0.6">07 · HIỆU NĂNG CPU, HIỆU CHỈNH &amp; KIỂM CHỨNG QA</text>
+    <text x="48" y="70" font-size="24" font-weight="bold" fill="#0F172A">Suy luận Cục bộ Dưới 11 ms — Nhanh hơn LLM Judge ~640× đến 1,000×</text>
+    <text x="48" y="90" font-size="12.5" fill="#475569">Benchmark B=1 trên 300 lượt chạy CPU (ONNX Runtime INT8) kết hợp kiểm định hiệu chỉnh xác suất và 172 test tự động.</text>
+  </g>
+
+  <!-- Left Top: Latency Benchmark Horizontal Bar Chart (0..50 ms linear scale) -->
+  <g id="latency-chart-card" data-pptx-bounds="48 106 660 462">
+    <rect x="48" y="106" width="660" height="462" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.3"/>
+    <text x="68" y="132" font-size="13" font-weight="bold" fill="#0F172A">Benchmark Độ trễ Suy luận Gatekeeper CPU (B = 1, 300 runs)</text>
+    <text x="68" y="150" font-size="11" fill="#64748B">Thang tuyến tính 0 – 50 ms (SLO Cloud Shared CPU &lt; 50 ms; Local CPU &lt; 15 ms).</text>
+
+    <!-- Legend -->
+    <rect x="68" y="164" width="14" height="10" rx="2" fill="#1D4ED8"/>
+    <text x="88" y="173" font-size="10.5" fill="#334155">E2E P50 (ms)</text>
+    <rect x="180" y="164" width="14" height="10" rx="2" fill="#D82D8B"/>
+    <text x="200" y="173" font-size="10.5" fill="#334155">E2E P95 (ms)</text>
+    <line x1="300" y1="169" x2="326" y2="169" stroke="#059669" stroke-width="1.6" stroke-dasharray="4,3"/>
+    <text x="332" y="173" font-size="10.5" fill="#047857">SLO Local 15 ms</text>
+    <line x1="440" y1="169" x2="466" y2="169" stroke="#DC2626" stroke-width="1.6" stroke-dasharray="4,3"/>
+    <text x="472" y="173" font-size="10.5" fill="#DC2626">SLO Cloud 50 ms</text>
+
+    <g id="latency-bench">
+      <g id="latency-bench-chartArea">
+        <!-- Plot area: x_min=260, x_max=660 (400px = 50ms -> 8px per 1ms), y_min=192, y_max=432 -->
+        <line x1="260" y1="192" x2="260" y2="432" stroke="#94A3B8" stroke-width="1.2"/>
+        <line x1="260" y1="432" x2="660" y2="432" stroke="#94A3B8" stroke-width="1.2"/>
+        <!-- Grid lines: 10ms=340, 15ms(SLO Local)=380, 20ms=420, 30ms=500, 40ms=580, 50ms(SLO Cloud)=660 -->
+        <line x1="340" y1="192" x2="340" y2="432" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="3,3"/>
+        <line x1="380" y1="192" x2="380" y2="432" stroke="#059669" stroke-width="1.5" stroke-dasharray="4,3"/>
+        <line x1="420" y1="192" x2="420" y2="432" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="3,3"/>
+        <line x1="500" y1="192" x2="500" y2="432" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="3,3"/>
+        <line x1="580" y1="192" x2="580" y2="432" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="3,3"/>
+        <line x1="660" y1="192" x2="660" y2="432" stroke="#DC2626" stroke-width="1.5" stroke-dasharray="4,3"/>
+        <!-- chart-plot-area: object=latency-bench | 260,192,660,432 -->
+
+        <!-- Row 1: Tabular-Only (1-vCPU): P50=0.047, P95=0.072 -->
+        <text x="250" y="216" font-size="11" font-weight="600" fill="#334155" text-anchor="end">Tabular-Only (1-vCPU)</text>
+        <rect x="260" y="202" width="2" height="12" rx="1" fill="#1D4ED8"/>
+        <rect x="260" y="218" width="2" height="12" rx="1" fill="#D82D8B"/>
+        <rect x="266" y="208" width="144" height="16" rx="3" fill="#FFFFFF" fill-opacity="0.92"/>
+        <text x="270" y="220" font-size="10.5" fill="#475569">P50 0.05 ms · P95 0.07 ms</text>
+
+        <!-- Row 2: Full INT8 Local 2-thread trim=True: P50=3.787 (30.3px), P95=8.227 (65.8px) -->
+        <text x="250" y="274" font-size="11" font-weight="bold" fill="#0F172A" text-anchor="end">Full INT8 (Local 2-thread)
+          <tspan x="250" dy="14" font-size="9.5" font-weight="normal" fill="#64748B">Dynamic padding trim</tspan>
+        </text>
+        <rect x="260" y="260" width="30.3" height="13" rx="3" fill="#1D4ED8"/>
+        <text x="296" y="271" font-size="10" font-weight="bold" fill="#1D4ED8">3.79 ms</text>
+        <rect x="260" y="277" width="65.8" height="13" rx="3" fill="#D82D8B"/>
+        <rect x="330" y="276" width="108" height="15" rx="3" fill="#FFFFFF" fill-opacity="0.92"/>
+        <text x="332" y="288" font-size="10" font-weight="bold" fill="#A50064">8.23 ms (✓ &lt;15 ms)</text>
+
+        <!-- Row 3: Full INT8 Cloud 1-vCPU trim=True: P50=5.846 (46.8px), P95=10.509 (84.1px) -->
+        <text x="250" y="334" font-size="11" font-weight="bold" fill="#0F172A" text-anchor="end">Full INT8 (Cloud 1-vCPU)
+          <tspan x="250" dy="14" font-size="9.5" font-weight="normal" fill="#64748B">Dynamic padding trim</tspan>
+        </text>
+        <rect x="260" y="320" width="46.8" height="13" rx="3" fill="#1D4ED8"/>
+        <text x="313" y="331" font-size="10" font-weight="bold" fill="#1D4ED8">5.85 ms</text>
+        <rect x="260" y="337" width="84.1" height="13" rx="3" fill="#D82D8B"/>
+        <rect x="348" y="336" width="114" height="15" rx="3" fill="#FFFFFF" fill-opacity="0.92"/>
+        <text x="350" y="348" font-size="10" font-weight="bold" fill="#A50064">10.51 ms (✓ &lt;50 ms)</text>
+
+        <!-- Row 4: Full INT8 Cloud 1-vCPU L=128 fixed: P50=21.703 (173.6px), P95=26.908 (215.3px) -->
+        <text x="250" y="394" font-size="11" font-weight="bold" fill="#0F172A" text-anchor="end">Full INT8 (1-vCPU, L=128)
+          <tspan x="250" dy="14" font-size="9.5" font-weight="normal" fill="#64748B">Worst-case chiều dài tối đa</tspan>
+        </text>
+        <rect x="260" y="380" width="173.6" height="13" rx="3" fill="#1D4ED8"/>
+        <text x="440" y="391" font-size="10" font-weight="bold" fill="#1D4ED8">21.70 ms</text>
+        <rect x="260" y="397" width="215.3" height="13" rx="3" fill="#D82D8B"/>
+        <text x="481" y="408" font-size="10" font-weight="bold" fill="#A50064">26.91 ms (✓ &lt;50 ms)</text>
+
+        <!-- X Axis Labels -->
+        <text x="260" y="448" font-size="10" fill="#64748B" text-anchor="middle">0</text>
+        <text x="340" y="448" font-size="10" fill="#64748B" text-anchor="middle">10</text>
+        <text x="380" y="448" font-size="10" font-weight="bold" fill="#047857" text-anchor="middle">15</text>
+        <text x="420" y="448" font-size="10" fill="#64748B" text-anchor="middle">20</text>
+        <text x="500" y="448" font-size="10" fill="#64748B" text-anchor="middle">30</text>
+        <text x="580" y="448" font-size="10" fill="#64748B" text-anchor="middle">40</text>
+        <text x="660" y="448" font-size="10" font-weight="bold" fill="#DC2626" text-anchor="middle">50 ms</text>
+      </g>
+    </g>
+
+    <!-- Bottom Contrast Box: Cloud LLM Latency (Split Scale Honest Comparison) -->
+    <rect x="68" y="464" width="620" height="86" rx="10" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="1.2"/>
+    <use data-icon="tabler-outline/clock-bolt" x="82" y="476" width="20" height="20" fill="#DC2626"/>
+    <text x="110" y="490" font-size="12" font-weight="bold" fill="#991B1B">ĐỐI CHIẾU NGOÀI BIỂU ĐỒ: Cloud LLM Zero-shot Judge (gemini-3.5-flash-lite)</text>
+    <text x="82" y="512" font-size="11.5" fill="#7F1D1D">• <tspan font-weight="bold">P50 = 3,960 ms</tspan> | <tspan font-weight="bold">P95 = 10,820 ms</tspan> | Gặp <tspan font-weight="bold">5 lần lỗi HTTP 429</tspan> trong 192 ca T10.
+      <tspan x="82" dy="18">→ Gatekeeper cục bộ nhanh hơn <tspan font-weight="bold" fill="#991B1B">~640× (P95) đến ~1,045× (P50)</tspan> và miễn nhiễm 429!</tspan>
+    </text>
+  </g>
+
+  <!-- Left Bottom: E2E System SLO Strip -->
+  <g id="e2e-slo-strip" data-pptx-bounds="48 580 660 88">
+    <rect x="48" y="580" width="210" height="88" rx="12" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.2"/>
+    <text x="64" y="608" font-size="11" font-weight="bold" fill="#1D4ED8">SIMPLE TEXT FLOW</text>
+    <text x="64" y="638" font-size="22" font-weight="bold" fill="#0F172A">&lt; 3.5–4.0 s</text>
+    <text x="64" y="656" font-size="10.5" fill="#64748B">Mục tiêu E2E toàn trình</text>
+
+    <rect x="273" y="580" width="210" height="88" rx="12" fill="#FFFFFF" stroke="#F472B6" stroke-width="1.2"/>
+    <text x="289" y="608" font-size="11" font-weight="bold" fill="#A50064">OCR CHIA HÓA ĐƠN</text>
+    <text x="289" y="638" font-size="22" font-weight="bold" fill="#0F172A">&lt; 8.0–10 s</text>
+    <text x="289" y="656" font-size="10.5" fill="#64748B">RapidOCR 2.5s + Multi-step</text>
+
+    <rect x="498" y="580" width="210" height="88" rx="12" fill="#ECFDF5" stroke="#6EE7B7" stroke-width="1.2"/>
+    <text x="514" y="608" font-size="11" font-weight="bold" fill="#047857">OUTBOUND PII LOG</text>
+    <text x="514" y="638" font-size="22" font-weight="bold" fill="#047857">0.0% Leak</text>
+    <text x="514" y="656" font-size="10.5" fill="#065F46">Kiểm chứng 100% ca test QA</text>
+  </g>
+
+  <!-- Right 3 Engineering Proof Cards -->
+  <g id="engineering-proofs" data-pptx-bounds="724 106 508 562">
+    <!-- Card 1: Calibration & Parity -->
+    <rect x="724" y="106" width="508" height="178" rx="14" fill="#FFFFFF" stroke="#F472B6" stroke-width="1.3"/>
+    <rect x="724" y="106" width="6" height="178" rx="3" fill="#D82D8B"/>
+    <text x="746" y="132" font-size="12.5" font-weight="bold" fill="#831843">1. Hiệu chỉnh Xác suất &amp; Parity ONNX INT8 (T08 Val, n=2,400)</text>
+    <line x1="746" y1="144" x2="1212" y2="144" stroke="#FCE7F3" stroke-width="1"/>
+    <text x="746" y="168" font-size="11.5" fill="#334155">• Calibrated ONNX INT8: <tspan font-weight="bold" fill="#A50064">Acc 98.42%</tspan> | <tspan font-weight="bold" fill="#A50064">Macro-F1 0.9832</tspan> | <tspan font-weight="bold">ROC-AUC 0.9977</tspan>
+      <tspan x="746" dy="20">• Calibration: </tspan>
+      <tspan font-family="Consolas, monospace" font-size="11">ECE = 0.0055</tspan> (T=0.845) • FP32↔INT8 logit diff <tspan font-family="Consolas, monospace" font-size="11">3.6e-6</tspan>
+      <tspan x="746" dy="20">• 5-fold Group-Stratified OOF: Stealth-BLOCK Recall </tspan>
+      <tspan font-weight="bold" fill="#047857">99.26%</tspan>
+      <tspan x="746" dy="20">• FNR (lọt BLOCK thành PASS_AUTO): </tspan>
+      <tspan font-weight="bold" fill="#047857">0.00%</tspan> trên cả Val &amp; OOF.
+    </text>
+
+    <!-- Card 2: Custom VN Tokenizer -->
+    <rect x="724" y="298" width="508" height="178" rx="14" fill="#FFFFFF" stroke="#C4B5FD" stroke-width="1.3"/>
+    <rect x="724" y="298" width="6" height="178" rx="3" fill="#6D28D9"/>
+    <text x="746" y="324" font-size="12.5" font-weight="bold" fill="#4C1D95">2. Tokenizer Tiếng Việt Thu gọn (spm_bpe_16000 · Kaggle R2)</text>
+    <line x1="746" y1="336" x2="1212" y2="336" stroke="#EDE9FE" stroke-width="1"/>
+    <text x="746" y="360" font-size="11.5" fill="#334155">• Đạt trọn <tspan font-weight="bold" fill="#5B21B6">17/17 tiêu chí</tspan> trên 423,716 dòng (gồm ViFiC ALL-CAPS).
+      <tspan x="746" dy="20">• </tspan>
+      <tspan font-weight="bold" fill="#047857">0.0% UNK</tspan> &amp; <tspan font-weight="bold" fill="#047857">0.0% Byte Fallback</tspan> • Atomicity <tspan font-weight="bold">100%</tspan> cho <tspan font-family="Consolas, monospace" font-size="10.5">&lt;ACCT_k&gt;</tspan>.
+      <tspan x="746" dy="20">• Overall Fertility: </tspan>
+      <tspan font-weight="bold">1.233</tspan> (chênh lệch có/không dấu chỉ <tspan font-family="Consolas, monospace" font-size="10.5">0.0081</tspan>).
+      <tspan x="746" dy="20">• CPU Tokenize P95: </tspan>
+      <tspan font-weight="bold" fill="#1D4ED8">0.063 ms</tspan> | <tspan font-family="Consolas, monospace" font-size="10.5">p95_seq_len = 41</tspan> (0% cắt cụt ở 128).
+    </text>
+
+    <!-- Card 3: Full-Stack QA & Fresh Reset -->
+    <rect x="724" y="490" width="508" height="178" rx="14" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.3"/>
+    <rect x="724" y="490" width="6" height="178" rx="3" fill="#1D4ED8"/>
+    <text x="746" y="516" font-size="12.5" font-weight="bold" fill="#1E3A8A">3. Kiểm thử Toàn trình QA &amp; Độ bền Trạng thái Reset Demo</text>
+    <line x1="746" y1="528" x2="1212" y2="528" stroke="#DBEAFE" stroke-width="1"/>
+    <text x="746" y="552" font-size="11.5" fill="#334155">• <tspan font-weight="bold" fill="#047857">172 / 172</tspan> unit &amp; integration tests (Backend + ML) đạt 100%.
+      <tspan x="746" dy="20">• </tspan>
+      <tspan font-weight="bold" fill="#047857">28 / 28</tspan> kiểm thử trình duyệt E2E + <tspan font-weight="bold" fill="#047857">32 / 32</tspan> boundary invariants đạt.
+      <tspan x="746" dy="20">• Trạng thái mới Reset Demo (Δt = 5s): T07 giữ nguyên </tspan>
+      <tspan font-weight="bold" fill="#A50064">95.31% Acc</tspan>
+      <tspan x="746" dy="20">  cùng </tspan>
+      <tspan font-weight="bold" fill="#047857">100.0% BLOCK Recall</tspan> &amp; <tspan font-weight="bold" fill="#047857">0.0% FPR</tspan> (không bị cold-start bias).
+    </text>
+  </g>
+
+  <!-- Footer -->
+  <g id="footer" data-pptx-bounds="48 682 1184 26">
+    <line x1="48" y1="682" x2="1232" y2="682" stroke="#E2E8F0" stroke-width="1"/>
+    <text x="48" y="700" font-size="11" fill="#64748B">SafePay Agent — CPU Latency, Calibration &amp; Full-Stack QA | MoMo Contest 2026</text>
+    <text x="1232" y="700" font-size="11.5" font-weight="bold" fill="#A50064" text-anchor="end">Slide 8 / 10</text>
+  </g>
+</svg>

@@ -1,0 +1,70 @@
+{
+  "roles": {
+    "body": {
+      "family": "Segoe UI",
+      "size": 12.0,
+      "weight": "normal",
+      "cjk_chars_per_100px": 7.9,
+      "latin_chars_per_100px": 17.8,
+      "caps_chars_per_100px": 15.0,
+      "digits_chars_per_100px": 14.6,
+      "citation_chars_per_100px": 17.0,
+      "script_clusters_per_100px": {},
+      "longest_planned_line": null
+    },
+    "title": {
+      "family": "Segoe UI",
+      "size": 25.0,
+      "weight": "normal",
+      "cjk_chars_per_100px": 3.8,
+      "latin_chars_per_100px": 8.5,
+      "caps_chars_per_100px": 7.2,
+      "digits_chars_per_100px": 7.0,
+      "citation_chars_per_100px": 8.1,
+      "script_clusters_per_100px": {},
+      "longest_planned_line": null
+    },
+    "subtitle": {
+      "family": "Segoe UI",
+      "size": 14.0,
+      "weight": "normal",
+      "cjk_chars_per_100px": 6.7,
+      "latin_chars_per_100px": 15.2,
+      "caps_chars_per_100px": 12.9,
+      "digits_chars_per_100px": 12.5,
+      "citation_chars_per_100px": 14.5,
+      "script_clusters_per_100px": {},
+      "longest_planned_line": null
+    },
+    "head": {
+      "family": "Segoe UI",
+      "size": 14.0,
+      "weight": "normal",
+      "cjk_chars_per_100px": 6.7,
+      "latin_chars_per_100px": 15.2,
+      "caps_chars_per_100px": 12.9,
+      "digits_chars_per_100px": 12.5,
+      "citation_chars_per_100px": 14.5,
+      "script_clusters_per_100px": {},
+      "longest_planned_line": null
+    },
+    "micro": {
+      "family": "Segoe UI",
+      "size": 10.5,
+      "weight": "normal",
+      "cjk_chars_per_100px": 9.0,
+      "latin_chars_per_100px": 20.2,
+      "caps_chars_per_100px": 17.1,
+      "digits_chars_per_100px": 16.6,
+      "citation_chars_per_100px": 19.3,
+      "script_clusters_per_100px": {},
+      "longest_planned_line": null
+    }
+  },
+  "script_samples": {},
+  "source": "--role",
+  "generated_at": "2026-12-02T17:23:58Z",
+  "notes": [
+    "every role is measured at normal weight; recalibrate a role realized as bold deck-wide with --role NAME:FAMILY:SIZE:bold: bold widens Latin and digits about 7%, while the bundled advance table gives CJK one width for both weights"
+  ]
+}

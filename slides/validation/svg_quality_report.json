@@ -1,0 +1,729 @@
+{
+  "schema": "ppt-master.svg-quality-report.v1",
+  "stage": "final",
+  "target": "C:\\Users\\Kiet\\OneDrive\\Documents\\momo-contest\\slides",
+  "source_fingerprint": {
+    "algorithm": "sha256",
+    "digest": "b65477cefd2e444c3b7dd3f9d3a90290f48723486672c735b0408b97a4696d4c",
+    "file_count": 10,
+    "files": [
+      {
+        "file": "01_cover.svg",
+        "sha256": "b0b677456f600fd4a3ce6fde41ed80e45979d0941d828fab940f6222c1ae49f1"
+      },
+      {
+        "file": "02_problem_threat_model.svg",
+        "sha256": "440def1e1203ece240b027f9d9de10fa9ba835369ac05a16625eaccd087cdb27"
+      },
+      {
+        "file": "03_system_architecture.svg",
+        "sha256": "2433d430297c6df3a1e97c1582765ea82bc1990286e75b35419f1bef1989a901"
+      },
+      {
+        "file": "04_privacy_memory_security.svg",
+        "sha256": "9038f10824ecf980e9983007d282fcc2bab974db38ded9fcbb0269f7ce6d1fb3"
+      },
+      {
+        "file": "05_dual_checkpoint_langgraph.svg",
+        "sha256": "aa17d779252b1e1fd4a76e604eb86087e42b809385eedbf1c17cae6c3dd4c2f5"
+      },
+      {
+        "file": "06_gatekeeper_ml_architecture.svg",
+        "sha256": "f4a03bd57fbbe1db335e79b525b18a64d290ebbc50e1b43a57b63994158d100e"
+      },
+      {
+        "file": "07_ablation_redteam_results.svg",
+        "sha256": "84db0d66db39ba353969c8f0a842e857e7e2f7d2c2358f5fe4f755f7719df7b4"
+      },
+      {
+        "file": "08_latency_calibration_qa.svg",
+        "sha256": "86e0b23f306ccc1544e7af9be21cef5fe18f797d96a6b77462378896b6f5aacc"
+      },
+      {
+        "file": "09_live_demo_ux.svg",
+        "sha256": "bf529169d6e8b689ca884e1feb1df43121203ea441ddcceef419e6eaaa22b9e2"
+      },
+      {
+        "file": "10_roadmap_closing.svg",
+        "sha256": "119c94260ffc5169df3270c967e1d83810576cec79c9dff4a824b4c5918d070b"
+      }
+    ]
+  },
+  "summary": {
+    "total": 10,
+    "passed": 10,
+    "warnings": 0,
+    "errors": 0
+  },
+  "issue_types": {},
+  "categories": {
+    "blocking": {
+      "count": 0,
+      "issues": []
+    },
+    "introduced": {
+      "count": 0,
+      "issues": []
+    },
+    "inherited": {
+      "count": 0,
+      "issues": []
+    },
+    "source-import": {
+      "count": 0,
+      "summary": {
+        "warning_count": 0,
+        "by_code": {}
+      }
+    }
+  },
+  "drift": {
+    "colors": {},
+    "fonts": {},
+    "sizes": {}
+  },
+  "carrier_receipt": {
+    "scope": "informational-not-a-quota",
+    "pages": 10,
+    "totals": {
+      "text_elements": 494,
+      "image_placements": 0,
+      "icons": 41,
+      "svg_geometry_elements": 409,
+      "preset_shapes": 0,
+      "page_frame_elements": 22,
+      "marker_uses": 53,
+      "inline_emphasis_runs": 83,
+      "gradient_uses": 22,
+      "filter_uses": 4,
+      "text_effects": 1
+    },
+    "pages_with": {
+      "images": 0,
+      "icons": 10,
+      "presets": 0,
+      "charts": 0,
+      "tables": 0,
+      "formulas": 0,
+      "inline_emphasis_runs": 8,
+      "gradient_uses": 10,
+      "filter_uses": 1,
+      "text_effects": 1
+    },
+    "relationship_pages": null,
+    "geometry_elements": {
+      "circle": 15,
+      "ellipse": 0,
+      "line": 84,
+      "path": 15,
+      "polygon": 0,
+      "polyline": 0,
+      "rect": 295
+    },
+    "preset_names": {},
+    "native_objects": {
+      "chart": 0,
+      "formula_block": 0,
+      "formula_inline": 0,
+      "other": 0,
+      "table": 0
+    },
+    "image_page_max_frame_share_range": []
+  },
+  "project_issues": {
+    "template": [],
+    "animation": [],
+    "illustration": [],
+    "communication_trace": [],
+    "pptx_structure": []
+  },
+  "files": [
+    {
+      "file": "01_cover.svg",
+      "path": "c:\\Users\\Kiet\\OneDrive\\Documents\\momo-contest\\slides\\svg_output\\01_cover.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 25,
+          "images": {
+            "placements": 0,
+            "files": [],
+            "max_frame_share": 0.0
+          },
+          "icons": 7,
+          "effects": {
+            "inline_emphasis_runs": 0,
+            "gradient_uses": 8,
+            "filter_uses": 4,
+            "text_effects": 1
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 19,
+              "circle": 5,
+              "ellipse": 0,
+              "line": 1,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 4
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 4,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 0
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Segoe UI, Arial, sans-serif"
+        ],
+        "text_elements": 25,
+        "tspan_elements": 11
+      },
+      "passed": true,
+      "source_sha256": "b0b677456f600fd4a3ce6fde41ed80e45979d0941d828fab940f6222c1ae49f1"
+    },
+    {
+      "file": "02_problem_threat_model.svg",
+      "path": "c:\\Users\\Kiet\\OneDrive\\Documents\\momo-contest\\slides\\svg_output\\02_problem_threat_model.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 67,
+          "images": {
+            "placements": 0,
+            "files": [],
+            "max_frame_share": 0.0
+          },
+          "icons": 6,
+          "effects": {
+            "inline_emphasis_runs": 0,
+            "gradient_uses": 1,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 36,
+              "circle": 0,
+              "ellipse": 0,
+              "line": 15,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 0
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 2,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 12
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Segoe UI, Arial, sans-serif"
+        ],
+        "text_elements": 67,
+        "tspan_elements": 10
+      },
+      "passed": true,
+      "source_sha256": "440def1e1203ece240b027f9d9de10fa9ba835369ac05a16625eaccd087cdb27"
+    },
+    {
+      "file": "03_system_architecture.svg",
+      "path": "c:\\Users\\Kiet\\OneDrive\\Documents\\momo-contest\\slides\\svg_output\\03_system_architecture.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 57,
+          "images": {
+            "placements": 0,
+            "files": [],
+            "max_frame_share": 0.0
+          },
+          "icons": 9,
+          "effects": {
+            "inline_emphasis_runs": 11,
+            "gradient_uses": 1,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 33,
+              "circle": 6,
+              "ellipse": 0,
+              "line": 5,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 4
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 2,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 8
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Consolas, monospace",
+          "Segoe UI, Arial, sans-serif"
+        ],
+        "text_elements": 57,
+        "tspan_elements": 41
+      },
+      "passed": true,
+      "source_sha256": "2433d430297c6df3a1e97c1582765ea82bc1990286e75b35419f1bef1989a901"
+    },
+    {
+      "file": "04_privacy_memory_security.svg",
+      "path": "c:\\Users\\Kiet\\OneDrive\\Documents\\momo-contest\\slides\\svg_output\\04_privacy_memory_security.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 55,
+          "images": {
+            "placements": 0,
+            "files": [],
+            "max_frame_share": 0.0
+          },
+          "icons": 4,
+          "effects": {
+            "inline_emphasis_runs": 14,
+            "gradient_uses": 1,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 35,
+              "circle": 0,
+              "ellipse": 0,
+              "line": 10,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 0
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 2,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 9
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Consolas, monospace",
+          "Segoe UI, Arial, sans-serif"
+        ],
+        "text_elements": 55,
+        "tspan_elements": 39
+      },
+      "passed": true,
+      "source_sha256": "9038f10824ecf980e9983007d282fcc2bab974db38ded9fcbb0269f7ce6d1fb3"
+    },
+    {
+      "file": "05_dual_checkpoint_langgraph.svg",
+      "path": "c:\\Users\\Kiet\\OneDrive\\Documents\\momo-contest\\slides\\svg_output\\05_dual_checkpoint_langgraph.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 46,
+          "images": {
+            "placements": 0,
+            "files": [],
+            "max_frame_share": 0.0
+          },
+          "icons": 4,
+          "effects": {
+            "inline_emphasis_runs": 16,
+            "gradient_uses": 1,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 35,
+              "circle": 0,
+              "ellipse": 0,
+              "line": 8,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 1
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 2,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 8
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Consolas, monospace",
+          "Segoe UI, Arial, sans-serif"
+        ],
+        "text_elements": 46,
+        "tspan_elements": 28
+      },
+      "passed": true,
+      "source_sha256": "aa17d779252b1e1fd4a76e604eb86087e42b809385eedbf1c17cae6c3dd4c2f5"
+    },
+    {
+      "file": "06_gatekeeper_ml_architecture.svg",
+      "path": "c:\\Users\\Kiet\\OneDrive\\Documents\\momo-contest\\slides\\svg_output\\06_gatekeeper_ml_architecture.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 52,
+          "images": {
+            "placements": 0,
+            "files": [],
+            "max_frame_share": 0.0
+          },
+          "icons": 1,
+          "effects": {
+            "inline_emphasis_runs": 4,
+            "gradient_uses": 1,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 30,
+              "circle": 0,
+              "ellipse": 0,
+              "line": 11,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 4
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 2,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 8
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Consolas, monospace",
+          "Segoe UI, Arial, sans-serif"
+        ],
+        "text_elements": 52,
+        "tspan_elements": 33
+      },
+      "passed": true,
+      "source_sha256": "f4a03bd57fbbe1db335e79b525b18a64d290ebbc50e1b43a57b63994158d100e"
+    },
+    {
+      "file": "07_ablation_redteam_results.svg",
+      "path": "c:\\Users\\Kiet\\OneDrive\\Documents\\momo-contest\\slides\\svg_output\\07_ablation_redteam_results.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 73,
+          "images": {
+            "placements": 0,
+            "files": [],
+            "max_frame_share": 0.0
+          },
+          "icons": 1,
+          "effects": {
+            "inline_emphasis_runs": 2,
+            "gradient_uses": 1,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 32,
+              "circle": 0,
+              "ellipse": 0,
+              "line": 9,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 0
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 2,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 0
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Segoe UI, Arial, sans-serif"
+        ],
+        "text_elements": 73,
+        "tspan_elements": 11
+      },
+      "passed": true,
+      "source_sha256": "84db0d66db39ba353969c8f0a842e857e7e2f7d2c2358f5fe4f755f7719df7b4"
+    },
+    {
+      "file": "08_latency_calibration_qa.svg",
+      "path": "c:\\Users\\Kiet\\OneDrive\\Documents\\momo-contest\\slides\\svg_output\\08_latency_calibration_qa.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 46,
+          "images": {
+            "placements": 0,
+            "files": [],
+            "max_frame_share": 0.0
+          },
+          "icons": 1,
+          "effects": {
+            "inline_emphasis_runs": 26,
+            "gradient_uses": 1,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 27,
+              "circle": 0,
+              "ellipse": 0,
+              "line": 14,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 0
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 2,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 0
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Consolas, monospace",
+          "Segoe UI, Arial, sans-serif"
+        ],
+        "text_elements": 46,
+        "tspan_elements": 39
+      },
+      "passed": true,
+      "source_sha256": "86e0b23f306ccc1544e7af9be21cef5fe18f797d96a6b77462378896b6f5aacc"
+    },
+    {
+      "file": "09_live_demo_ux.svg",
+      "path": "c:\\Users\\Kiet\\OneDrive\\Documents\\momo-contest\\slides\\svg_output\\09_live_demo_ux.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 41,
+          "images": {
+            "placements": 0,
+            "files": [],
+            "max_frame_share": 0.0
+          },
+          "icons": 5,
+          "effects": {
+            "inline_emphasis_runs": 8,
+            "gradient_uses": 4,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 31,
+              "circle": 3,
+              "ellipse": 0,
+              "line": 9,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 0
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 2,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 6
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Consolas, monospace",
+          "Segoe UI, Arial, sans-serif"
+        ],
+        "text_elements": 41,
+        "tspan_elements": 27
+      },
+      "passed": true,
+      "source_sha256": "bf529169d6e8b689ca884e1feb1df43121203ea441ddcceef419e6eaaa22b9e2"
+    },
+    {
+      "file": "10_roadmap_closing.svg",
+      "path": "c:\\Users\\Kiet\\OneDrive\\Documents\\momo-contest\\slides\\svg_output\\10_roadmap_closing.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 32,
+          "images": {
+            "placements": 0,
+            "files": [],
+            "max_frame_share": 0.0
+          },
+          "icons": 3,
+          "effects": {
+            "inline_emphasis_runs": 2,
+            "gradient_uses": 3,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 17,
+              "circle": 1,
+              "ellipse": 0,
+              "line": 2,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 2
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 2,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 2
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Consolas, monospace",
+          "Segoe UI, Arial, sans-serif"
+        ],
+        "text_elements": 32,
+        "tspan_elements": 14
+      },
+      "passed": true,
+      "source_sha256": "119c94260ffc5169df3270c967e1d83810576cec79c9dff4a824b4c5918d070b"
+    }
+  ]
+}

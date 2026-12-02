@@ -1,0 +1,460 @@
+{
+  "schema": "ppt-master.svg-quality-report.v1",
+  "stage": "early",
+  "target": "C:\\Users\\Kiet\\OneDrive\\Documents\\momo-contest\\slides",
+  "source_fingerprint": {
+    "algorithm": "sha256",
+    "digest": "f77a40b009f7d2d67ea8e9cb6d38d121ee7f9fe1cadb36e84ed6531a0fe17988",
+    "file_count": 5,
+    "files": [
+      {
+        "file": "01_cover.svg",
+        "sha256": "b0b677456f600fd4a3ce6fde41ed80e45979d0941d828fab940f6222c1ae49f1"
+      },
+      {
+        "file": "02_problem_threat_model.svg",
+        "sha256": "2d6dbe516f1644bb6cd27a5abc71f2e4e61ecdb32d713790f6ff60c0d3bb29d9"
+      },
+      {
+        "file": "03_system_architecture.svg",
+        "sha256": "e8f4a9685c69f04c7b3b6114e0e5e27f6d8bbc1c957e25683aa905d74f13473a"
+      },
+      {
+        "file": "04_privacy_memory_security.svg",
+        "sha256": "46fe21bc24a5f9f40e6e9b8e6aa9b4e6c09d46002dd541e747736e6ce5c63ad4"
+      },
+      {
+        "file": "05_dual_checkpoint_langgraph.svg",
+        "sha256": "4d691174bf1836719e23fbb4990373c8474273e4c3fac3581ffcfc8742705b1f"
+      }
+    ]
+  },
+  "summary": {
+    "total": 5,
+    "passed": 1,
+    "warnings": 4,
+    "errors": 0
+  },
+  "issue_types": {},
+  "categories": {
+    "blocking": {
+      "count": 0,
+      "issues": []
+    },
+    "introduced": {
+      "count": 8,
+      "issues": [
+        {
+          "file": "02_problem_threat_model.svg",
+          "message": "Cannot verify root viewBox bounds for visible text with unsupported or unresolved geometry: <text> (x=934, y=524; text='• Bắt buộc Sinh trắc…'), <text> (x=934, y=586; text='• Hạn mức tự duyệt c…'); use supported explicit text positioning when page fit matters (continuation <tspan> lines repeat the parent x; a hanging indent needs its own <text>)"
+        },
+        {
+          "file": "02_problem_threat_model.svg",
+          "message": "<text> (x=48, y=92; text='Không tuyên bố \"miễn…') exceeds <g id=\"header\"> data-pptx-bounds on the vertical axis: content (48.0, 81.0)-(963.8, 96.5), container (48.0, 24.0)-(1232.0, 94.0), overflow horizontal 0.0%, vertical 3.6% (error above 5%); expand the root module bounds into available non-overlapping space; otherwise reflow the text"
+        },
+        {
+          "file": "03_system_architecture.svg",
+          "message": "Cannot verify root viewBox bounds for visible text with unsupported or unresolved geometry: <text> (x=74, y=198; text='• Tin nhắn tự nhiên …'), <text> (x=994, y=196; text='• Model-Agnostic: Ge…'); use supported explicit text positioning when page fit matters (continuation <tspan> lines repeat the parent x; a hanging indent needs its own <text>)"
+        },
+        {
+          "file": "03_system_architecture.svg",
+          "message": "<text> (x=48, y=88; text='Mọi PII, OCR, Gateke…') exceeds <g id=\"header\"> data-pptx-bounds on the vertical axis: content (48.0, 77.4)-(839.9, 92.4), container (48.0, 22.0)-(1232.0, 90.0), overflow horizontal 0.0%, vertical 3.5% (error above 5%); expand the root module bounds into available non-overlapping space; otherwise reflow the text"
+        },
+        {
+          "file": "04_privacy_memory_security.svg",
+          "message": "Cannot verify root viewBox bounds for visible text with unsupported or unresolved geometry: <text> (x=358, y=190; text='• Ưu tiên ngữ cảnh t…'); use supported explicit text positioning when page fit matters (continuation <tspan> lines repeat the parent x; a hanging indent needs its own <text>)"
+        },
+        {
+          "file": "04_privacy_memory_security.svg",
+          "message": "<text> (x=48, y=88; text='Đảm bảo 0% STK/SĐT/C…') exceeds <g id=\"header\"> data-pptx-bounds on the vertical axis: content (48.0, 77.4)-(824.7, 92.4), container (48.0, 22.0)-(1232.0, 90.0), overflow horizontal 0.0%, vertical 3.5% (error above 5%); expand the root module bounds into available non-overlapping space; otherwise reflow the text"
+        },
+        {
+          "file": "04_privacy_memory_security.svg",
+          "message": "Detected 1 paragraph-like line run(s) split across sibling <text> elements (<g id=\"zero-pii-pipeline\"> x=668.0, y=261.0..275.0, 2 lines). If each run is one prose paragraph, combine it into one <text>: keep its first line as direct text and use direct <tspan> children with the parent x and positive relative dy values for later lines. An all-<tspan> form may start with dy=\"0\". Keep semantically independent text frames separate."
+        },
+        {
+          "file": "05_dual_checkpoint_langgraph.svg",
+          "message": "<text> (x=48, y=88; text='Kết hợp tất định (Sy…') exceeds <g id=\"header\"> data-pptx-bounds on the vertical axis: content (48.0, 77.4)-(896.9, 92.4), container (48.0, 22.0)-(1232.0, 90.0), overflow horizontal 0.0%, vertical 3.5% (error above 5%); expand the root module bounds into available non-overlapping space; otherwise reflow the text"
+        }
+      ]
+    },
+    "inherited": {
+      "count": 0,
+      "issues": []
+    },
+    "source-import": {
+      "count": 0,
+      "summary": {
+        "warning_count": 0,
+        "by_code": {}
+      }
+    }
+  },
+  "drift": {
+    "colors": {},
+    "fonts": {},
+    "sizes": {}
+  },
+  "carrier_receipt": {
+    "scope": "informational-not-a-quota",
+    "pages": 5,
+    "totals": {
+      "text_elements": 253,
+      "image_placements": 0,
+      "icons": 30,
+      "svg_geometry_elements": 217,
+      "preset_shapes": 0,
+      "page_frame_elements": 12,
+      "marker_uses": 37,
+      "inline_emphasis_runs": 41,
+      "gradient_uses": 12,
+      "filter_uses": 4,
+      "text_effects": 1
+    },
+    "pages_with": {
+      "images": 0,
+      "icons": 5,
+      "presets": 0,
+      "charts": 0,
+      "tables": 0,
+      "formulas": 0,
+      "inline_emphasis_runs": 3,
+      "gradient_uses": 5,
+      "filter_uses": 1,
+      "text_effects": 1
+    },
+    "relationship_pages": null,
+    "geometry_elements": {
+      "circle": 11,
+      "ellipse": 0,
+      "line": 39,
+      "path": 9,
+      "polygon": 0,
+      "polyline": 0,
+      "rect": 158
+    },
+    "preset_names": {},
+    "native_objects": {
+      "chart": 0,
+      "formula_block": 0,
+      "formula_inline": 0,
+      "other": 0,
+      "table": 0
+    },
+    "image_page_max_frame_share_range": []
+  },
+  "project_issues": {
+    "template": [],
+    "animation": [],
+    "illustration": [],
+    "communication_trace": [],
+    "pptx_structure": []
+  },
+  "files": [
+    {
+      "file": "01_cover.svg",
+      "path": "c:\\Users\\Kiet\\OneDrive\\Documents\\momo-contest\\slides\\svg_output\\01_cover.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 25,
+          "images": {
+            "placements": 0,
+            "files": [],
+            "max_frame_share": 0.0
+          },
+          "icons": 7,
+          "effects": {
+            "inline_emphasis_runs": 0,
+            "gradient_uses": 8,
+            "filter_uses": 4,
+            "text_effects": 1
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 19,
+              "circle": 5,
+              "ellipse": 0,
+              "line": 1,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 4
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 4,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 0
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Segoe UI, Arial, sans-serif"
+        ],
+        "text_elements": 25,
+        "tspan_elements": 11
+      },
+      "passed": true,
+      "source_sha256": "b0b677456f600fd4a3ce6fde41ed80e45979d0941d828fab940f6222c1ae49f1"
+    },
+    {
+      "file": "02_problem_threat_model.svg",
+      "path": "c:\\Users\\Kiet\\OneDrive\\Documents\\momo-contest\\slides\\svg_output\\02_problem_threat_model.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [
+        "Cannot verify root viewBox bounds for visible text with unsupported or unresolved geometry: <text> (x=934, y=524; text='• Bắt buộc Sinh trắc…'), <text> (x=934, y=586; text='• Hạn mức tự duyệt c…'); use supported explicit text positioning when page fit matters (continuation <tspan> lines repeat the parent x; a hanging indent needs its own <text>)",
+        "<text> (x=48, y=92; text='Không tuyên bố \"miễn…') exceeds <g id=\"header\"> data-pptx-bounds on the vertical axis: content (48.0, 81.0)-(963.8, 96.5), container (48.0, 24.0)-(1232.0, 94.0), overflow horizontal 0.0%, vertical 3.6% (error above 5%); expand the root module bounds into available non-overlapping space; otherwise reflow the text"
+      ],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 67,
+          "images": {
+            "placements": 0,
+            "files": [],
+            "max_frame_share": 0.0
+          },
+          "icons": 6,
+          "effects": {
+            "inline_emphasis_runs": 0,
+            "gradient_uses": 1,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 36,
+              "circle": 0,
+              "ellipse": 0,
+              "line": 15,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 0
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 2,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 12
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Segoe UI, Arial, sans-serif"
+        ],
+        "text_elements": 67,
+        "tspan_elements": 10
+      },
+      "passed": true,
+      "source_sha256": "2d6dbe516f1644bb6cd27a5abc71f2e4e61ecdb32d713790f6ff60c0d3bb29d9"
+    },
+    {
+      "file": "03_system_architecture.svg",
+      "path": "c:\\Users\\Kiet\\OneDrive\\Documents\\momo-contest\\slides\\svg_output\\03_system_architecture.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [
+        "Cannot verify root viewBox bounds for visible text with unsupported or unresolved geometry: <text> (x=74, y=198; text='• Tin nhắn tự nhiên …'), <text> (x=994, y=196; text='• Model-Agnostic: Ge…'); use supported explicit text positioning when page fit matters (continuation <tspan> lines repeat the parent x; a hanging indent needs its own <text>)",
+        "<text> (x=48, y=88; text='Mọi PII, OCR, Gateke…') exceeds <g id=\"header\"> data-pptx-bounds on the vertical axis: content (48.0, 77.4)-(839.9, 92.4), container (48.0, 22.0)-(1232.0, 90.0), overflow horizontal 0.0%, vertical 3.5% (error above 5%); expand the root module bounds into available non-overlapping space; otherwise reflow the text"
+      ],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 57,
+          "images": {
+            "placements": 0,
+            "files": [],
+            "max_frame_share": 0.0
+          },
+          "icons": 9,
+          "effects": {
+            "inline_emphasis_runs": 11,
+            "gradient_uses": 1,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 33,
+              "circle": 6,
+              "ellipse": 0,
+              "line": 5,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 4
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 2,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 8
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Consolas, monospace",
+          "Segoe UI, Arial, sans-serif"
+        ],
+        "text_elements": 57,
+        "tspan_elements": 41
+      },
+      "passed": true,
+      "source_sha256": "e8f4a9685c69f04c7b3b6114e0e5e27f6d8bbc1c957e25683aa905d74f13473a"
+    },
+    {
+      "file": "04_privacy_memory_security.svg",
+      "path": "c:\\Users\\Kiet\\OneDrive\\Documents\\momo-contest\\slides\\svg_output\\04_privacy_memory_security.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [
+        "Cannot verify root viewBox bounds for visible text with unsupported or unresolved geometry: <text> (x=358, y=190; text='• Ưu tiên ngữ cảnh t…'); use supported explicit text positioning when page fit matters (continuation <tspan> lines repeat the parent x; a hanging indent needs its own <text>)",
+        "<text> (x=48, y=88; text='Đảm bảo 0% STK/SĐT/C…') exceeds <g id=\"header\"> data-pptx-bounds on the vertical axis: content (48.0, 77.4)-(824.7, 92.4), container (48.0, 22.0)-(1232.0, 90.0), overflow horizontal 0.0%, vertical 3.5% (error above 5%); expand the root module bounds into available non-overlapping space; otherwise reflow the text",
+        "Detected 1 paragraph-like line run(s) split across sibling <text> elements (<g id=\"zero-pii-pipeline\"> x=668.0, y=261.0..275.0, 2 lines). If each run is one prose paragraph, combine it into one <text>: keep its first line as direct text and use direct <tspan> children with the parent x and positive relative dy values for later lines. An all-<tspan> form may start with dy=\"0\". Keep semantically independent text frames separate."
+      ],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 58,
+          "images": {
+            "placements": 0,
+            "files": [],
+            "max_frame_share": 0.0
+          },
+          "icons": 4,
+          "effects": {
+            "inline_emphasis_runs": 14,
+            "gradient_uses": 1,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 35,
+              "circle": 0,
+              "ellipse": 0,
+              "line": 10,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 0
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 2,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 9
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Consolas, monospace",
+          "Segoe UI, Arial, sans-serif"
+        ],
+        "text_elements": 58,
+        "tspan_elements": 37
+      },
+      "passed": true,
+      "source_sha256": "46fe21bc24a5f9f40e6e9b8e6aa9b4e6c09d46002dd541e747736e6ce5c63ad4"
+    },
+    {
+      "file": "05_dual_checkpoint_langgraph.svg",
+      "path": "c:\\Users\\Kiet\\OneDrive\\Documents\\momo-contest\\slides\\svg_output\\05_dual_checkpoint_langgraph.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [
+        "<text> (x=48, y=88; text='Kết hợp tất định (Sy…') exceeds <g id=\"header\"> data-pptx-bounds on the vertical axis: content (48.0, 77.4)-(896.9, 92.4), container (48.0, 22.0)-(1232.0, 90.0), overflow horizontal 0.0%, vertical 3.5% (error above 5%); expand the root module bounds into available non-overlapping space; otherwise reflow the text"
+      ],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 46,
+          "images": {
+            "placements": 0,
+            "files": [],
+            "max_frame_share": 0.0
+          },
+          "icons": 4,
+          "effects": {
+            "inline_emphasis_runs": 16,
+            "gradient_uses": 1,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 35,
+              "circle": 0,
+              "ellipse": 0,
+              "line": 8,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 1
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 2,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 8
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Consolas, monospace",
+          "Segoe UI, Arial, sans-serif"
+        ],
+        "text_elements": 46,
+        "tspan_elements": 28
+      },
+      "passed": true,
+      "source_sha256": "4d691174bf1836719e23fbb4990373c8474273e4c3fac3581ffcfc8742705b1f"
+    }
+  ]
+}
