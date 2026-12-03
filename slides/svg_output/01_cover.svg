@@ -33,7 +33,6 @@
     </filter>
   </defs>
 
-  <!-- Full-canvas dark obsidian background -->
   <rect id="bg" data-pptx-role="background" x="0" y="0" width="1280" height="720" fill="url(#obsidianBg)"/>
   <rect id="bg-glow-l" data-pptx-role="decoration" x="0" y="0" width="1280" height="720" fill="url(#momoGlowLeft)"/>
   <rect id="bg-glow-r" data-pptx-role="decoration" x="0" y="0" width="1280" height="720" fill="url(#momoGlowRight)"/>
@@ -45,12 +44,11 @@
     <text x="74" y="65" font-size="11.5" font-weight="bold" fill="#F9A8D4" letter-spacing="0.8">MOMO CONTEST 2026 • FUTURE WORKSPACE</text>
 
     <rect x="454" y="44" width="328" height="34" rx="17" fill="#FFFFFF" fill-opacity="0.06" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1"/>
-    <text x="472" y="65" font-size="11.5" font-weight="600" fill="#CBD5E1">Trợ lý Thanh toán • Chống Lừa đảo • Bảo mật</text>
+    <text x="472" y="65" font-size="11.5" font-weight="600" fill="#CBD5E1">Trợ lý thanh toán • Chống lừa đảo • An ninh mạng</text>
   </g>
 
   <!-- Left Hero Title & Executive Proposition -->
   <g id="cover-hero" data-pptx-bounds="56 112 730 296">
-    <!-- Inline mini SafePay crest -->
     <circle cx="84" cy="144" r="24" fill="url(#orbCoreGrad)" stroke="#F9A8D4" stroke-opacity="0.7" stroke-width="1.4"/>
     <path d="M84 128L96 132.5V142C96 149.4 91 155.3 84 157.8C77 155.3 72 149.4 72 142V132.5L84 128Z" fill="#FFFFFF" fill-opacity="0.2" stroke="#FFFFFF" stroke-width="1.6" stroke-linejoin="round"/>
     <path d="M78.8 143L82.5 146.8L89.5 139.2" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -58,28 +56,28 @@
     <text x="122" y="158" font-size="48" font-weight="bold" fill="url(#heroTitleGrad)">SafePay Agent</text>
     <rect x="56" y="186" width="88" height="4" rx="2" fill="url(#momoAccentBar)"/>
 
-    <text x="56" y="224" font-size="22" font-weight="bold" fill="#F8FAFC">Trợ lý Giao dịch AI Đa bước với Kiến trúc
-      <tspan x="56" dy="32" fill="#F9A8D4">Phòng thủ Nhiều lớp &amp; Privacy-by-Design</tspan>
+    <text x="56" y="224" font-size="22" font-weight="bold" fill="#F8FAFC">Trợ lý giao dịch AI đa bước với kiến trúc
+      <tspan x="56" dy="32" fill="#F9A8D4">phòng thủ nhiều lớp &amp; Privacy-by-Design</tspan>
     </text>
 
     <rect x="56" y="280" width="726" height="118" rx="14" fill="#FFFFFF" fill-opacity="0.05" stroke="#F472B6" stroke-opacity="0.28" stroke-width="1"/>
     <rect x="56" y="280" width="5" height="118" rx="2" fill="#D82D8B"/>
-    <text x="78" y="310" font-size="13" font-weight="bold" fill="#F9A8D4">KIẾN TRÚC HYBRID NEURO-SYMBOLIC CHO GIAO DỊCH AN TOÀN</text>
-    <text x="78" y="336" font-size="13.5" fill="#E2E8F0">Kết hợp LLM Planner Zero-PII (hiểu ngôn ngữ tự nhiên &amp; chia hóa đơn đa bước)
-      <tspan x="78" dy="22">với Lớp Kiểm duyệt Kép cục bộ (Hard Guardrails ∥ Gatekeeper ONNX INT8 4.25M)</tspan>
-      <tspan x="78" dy="22">và Tách biệt Đặc quyền (Draft-Only + HITL PIN) — giữ 0% PII rời khỏi Backend.</tspan>
+    <text x="78" y="310" font-size="13" font-weight="bold" fill="#F9A8D4">Kiến trúc lai (Hybrid Neuro-Symbolic) cho giao dịch an toàn</text>
+    <text x="78" y="336" font-size="13.5" fill="#E2E8F0">Kết hợp LLM Planner không thấy PII với kiểm duyệt kép cục bộ
+      <tspan x="78" dy="22">(Hard Guardrails ∥ Gatekeeper ONNX INT8 4.25M) và xác thực HITL</tspan>
+      <tspan x="78" dy="22">bắt buộc cho mọi giao dịch chuyển tiền — giữ dữ liệu định danh tại backend.</tspan>
     </text>
   </g>
 
-  <!-- 4 Hero KPI Cards -->
+  <!-- 4 Hero KPI Cards (Unified 272-case metrics + scoped 0%) -->
   <g id="cover-kpis" data-pptx-bounds="56 432 730 176">
     <!-- KPI 1 -->
     <rect x="56" y="432" width="170" height="164" rx="14" fill="#160B24" stroke="#6EE7B7" stroke-opacity="0.35" stroke-width="1.2" filter="url(#cardGlow)"/>
     <use data-icon="tabler-outline/eye-off" x="74" y="450" width="24" height="24" fill="#10B981"/>
     <text x="74" y="512" font-size="32" font-weight="bold" fill="#34D399">0% PII</text>
-    <text x="74" y="538" font-size="12.5" font-weight="bold" fill="#F8FAFC">Zero-PII Outbound
-      <tspan x="74" dy="18" font-weight="normal" font-size="11.5" fill="#94A3B8">Proxy &lt;ACCT_k&gt; + RapidOCR</tspan>
-      <tspan x="74" dy="16" font-weight="normal" font-size="11.5" fill="#94A3B8">cục bộ 100%</tspan>
+    <text x="74" y="538" font-size="12.5" font-weight="bold" fill="#F8FAFC">Rò rỉ outbound
+      <tspan x="74" dy="18" font-weight="normal" font-size="11.5" fill="#94A3B8">Trên tập test của đội</tspan>
+      <tspan x="74" dy="16" font-weight="normal" font-size="11" fill="#94A3B8">Mask &lt;ACCT_k&gt; + OCR cục bộ</tspan>
     </text>
 
     <!-- KPI 2 -->
@@ -87,72 +85,64 @@
     <use data-icon="tabler-outline/cpu" x="260" y="450" width="24" height="24" fill="#60A5FA"/>
     <text x="260" y="512" font-size="32" font-weight="bold" fill="#60A5FA">4.25M</text>
     <text x="260" y="538" font-size="12.5" font-weight="bold" fill="#F8FAFC">Gatekeeper INT8
-      <tspan x="260" dy="18" font-weight="normal" font-size="11.5" fill="#94A3B8">7.23 MB ONNX CPU</tspan>
-      <tspan x="260" dy="16" font-weight="normal" font-size="11.5" fill="#94A3B8">Tự train từ đầu (&lt;20M)</tspan>
+      <tspan x="260" dy="18" font-weight="normal" font-size="11.5" fill="#94A3B8">7.23 MB chạy trên CPU</tspan>
+      <tspan x="260" dy="16" font-weight="normal" font-size="11" fill="#94A3B8">Tự huấn luyện từ đầu (&lt;20M)</tspan>
     </text>
 
     <!-- KPI 3 -->
     <rect x="428" y="432" width="170" height="164" rx="14" fill="#160B24" stroke="#F472B6" stroke-opacity="0.4" stroke-width="1.2" filter="url(#cardGlow)"/>
     <use data-icon="tabler-outline/shield-check" x="446" y="450" width="24" height="24" fill="#F472B6"/>
-    <text x="446" y="512" font-size="32" font-weight="bold" fill="#F472B6">95.3%</text>
-    <text x="446" y="538" font-size="12.5" font-weight="bold" fill="#F8FAFC">Accuracy (T07)
-      <tspan x="446" dy="18" font-weight="normal" font-size="11.5" fill="#94A3B8">100% BLOCK Recall</tspan>
-      <tspan x="446" dy="16" font-weight="normal" font-size="11.5" fill="#94A3B8">0.0% ASR • 0.0% FPR</tspan>
+    <text x="446" y="512" font-size="32" font-weight="bold" fill="#F472B6">95.2%</text>
+    <text x="446" y="538" font-size="12.5" font-weight="bold" fill="#F8FAFC">Accuracy (272 ca)
+      <tspan x="446" dy="18" font-weight="normal" font-size="11.5" fill="#94A3B8">98.0% BLOCK Recall</tspan>
+      <tspan x="446" dy="16" font-weight="normal" font-size="11" fill="#94A3B8">FPR 1.67% (T07: 0.0%)</tspan>
     </text>
 
     <!-- KPI 4 -->
     <rect x="614" y="432" width="168" height="164" rx="14" fill="#160B24" stroke="#FCD34D" stroke-opacity="0.35" stroke-width="1.2" filter="url(#cardGlow)"/>
     <use data-icon="tabler-outline/bolt" x="632" y="450" width="24" height="24" fill="#FBBF24"/>
     <text x="632" y="512" font-size="32" font-weight="bold" fill="#FBBF24">3.8 ms</text>
-    <text x="632" y="538" font-size="12.5" font-weight="bold" fill="#F8FAFC">CPU P50 Latency
-      <tspan x="632" dy="18" font-weight="normal" font-size="11.5" fill="#94A3B8">Cloud 1-vCPU P95 10.5ms</tspan>
-      <tspan x="632" dy="16" font-weight="normal" font-size="11.5" fill="#94A3B8">Nhanh hơn ~1,000× LLM</tspan>
+    <text x="632" y="538" font-size="12.5" font-weight="bold" fill="#F8FAFC">Độ trễ P50 CPU
+      <tspan x="632" dy="18" font-weight="normal" font-size="11.5" fill="#94A3B8">Không phụ thuộc API ngoài</tspan>
+      <tspan x="632" dy="16" font-weight="normal" font-size="11" fill="#94A3B8">Cloud 1-vCPU P95: 10.5 ms</tspan>
     </text>
   </g>
 
-  <!-- Right Hero Architectural Diagram: 3-Ring Defense-in-Depth Shield -->
+  <!-- Right Architectural Diagram: Unified "3 lớp phòng thủ" -->
   <g id="cover-defense-shield" data-pptx-bounds="804 44 432 564">
     <rect x="804" y="44" width="432" height="552" rx="20" fill="#130820" fill-opacity="0.88" stroke="#F472B6" stroke-opacity="0.24" stroke-width="1.2"/>
-    <text x="1020" y="76" font-size="11.5" font-weight="bold" fill="#F9A8D4" text-anchor="middle" letter-spacing="1">KIẾN TRÚC PHÒNG THỦ 3 VÒNG BẢO VỆ</text>
+    <text x="1020" y="76" font-size="12" font-weight="bold" fill="#F9A8D4" text-anchor="middle" letter-spacing="0.6">KIẾN TRÚC 3 LỚP PHÒNG THỦ</text>
 
-    <!-- Ring 1 (Outer): Privacy & Zero-PII -->
     <circle cx="1020" cy="274" r="168" fill="#7C3AED" fill-opacity="0.08" stroke="#A78BFA" stroke-opacity="0.45" stroke-width="1.6" stroke-dasharray="6,4"/>
-    <!-- Ring 2 (Middle): Dual Checkpoint -->
     <circle cx="1020" cy="274" r="122" fill="#2563EB" fill-opacity="0.10" stroke="#60A5FA" stroke-opacity="0.55" stroke-width="1.8"/>
-    <!-- Ring 3 (Inner): Privilege Separation & HITL -->
     <circle cx="1020" cy="274" r="76" fill="#059669" fill-opacity="0.14" stroke="#34D399" stroke-opacity="0.7" stroke-width="1.8"/>
 
-    <!-- Center Core SafePay Shield Orb -->
     <circle cx="1020" cy="274" r="44" fill="url(#orbCoreGrad)" stroke="#FCE7F3" stroke-opacity="0.85" stroke-width="1.6"/>
     <path d="M1020 250L1036 256V269C1036 279.5 1029.2 287.8 1020 291.5C1010.8 287.8 1004 279.5 1004 269V256L1020 250Z" fill="#FFFFFF" fill-opacity="0.22" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round"/>
     <path d="M1012.5 271L1017.8 276.5L1028 265.5" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 
-    <!-- Top Orbital Pill (Ring 1) -->
     <rect x="886" y="96" width="268" height="32" rx="16" fill="#2E1065" stroke="#A78BFA" stroke-width="1.2"/>
-    <text x="1020" y="116" font-size="11.5" font-weight="bold" fill="#EDE9FE" text-anchor="middle">Vòng 1: Privacy Proxy &amp; Zero-PII Tooling</text>
+    <text x="1020" y="116" font-size="11.5" font-weight="bold" fill="#EDE9FE" text-anchor="middle">Lớp 1: Privacy Proxy &amp; Zero-PII</text>
 
-    <!-- Bottom Orbital Pill (Ring 2) -->
     <rect x="872" y="382" width="296" height="32" rx="16" fill="#172554" stroke="#60A5FA" stroke-width="1.2"/>
-    <text x="1020" y="402" font-size="11.5" font-weight="bold" fill="#DBEAFE" text-anchor="middle">Vòng 2: Hard Rules ∥ Gatekeeper INT8</text>
+    <text x="1020" y="402" font-size="11.5" font-weight="bold" fill="#DBEAFE" text-anchor="middle">Lớp 2: Kiểm duyệt kép cục bộ</text>
 
-    <!-- 3 Bottom Layer Cards inside Right Panel -->
     <rect x="826" y="434" width="388" height="44" rx="10" fill="#1F1035" stroke="#A78BFA" stroke-opacity="0.35" stroke-width="1"/>
     <use data-icon="tabler-outline/lock" x="838" y="445" width="20" height="20" fill="#C4B5FD"/>
-    <text x="868" y="453" font-size="12" font-weight="bold" fill="#EDE9FE">Vòng 1 — 0% PII ra Cloud LLM</text>
+    <text x="868" y="453" font-size="12" font-weight="bold" fill="#EDE9FE">Lớp 1 — Privacy Proxy &amp; Zero-PII</text>
     <text x="868" y="470" font-size="11" fill="#CBD5E1">Mask &lt;ACCT_k&gt;, &lt;PHONE_k&gt; trong RAM · RapidOCR cục bộ</text>
 
     <rect x="826" y="486" width="388" height="44" rx="10" fill="#0F1F3D" stroke="#60A5FA" stroke-opacity="0.35" stroke-width="1"/>
     <use data-icon="tabler-outline/firewall-check" x="838" y="497" width="20" height="20" fill="#93C5FD"/>
-    <text x="868" y="505" font-size="12" font-weight="bold" fill="#DBEAFE">Vòng 2 — Kiểm duyệt Kép 4 Trạng thái</text>
-    <text x="868" y="522" font-size="11" fill="#CBD5E1">Blacklist Veto · Ngưỡng NHNN · Transformer 4.25M ONNX</text>
+    <text x="868" y="505" font-size="12" font-weight="bold" fill="#DBEAFE">Lớp 2 — Kiểm duyệt kép cục bộ</text>
+    <text x="868" y="522" font-size="11" fill="#CBD5E1">Hard Guardrails ∥ Gatekeeper ONNX INT8 (3 trạng thái)</text>
 
     <rect x="826" y="538" width="388" height="44" rx="10" fill="#092920" stroke="#34D399" stroke-opacity="0.35" stroke-width="1"/>
     <use data-icon="tabler-outline/user-check" x="838" y="549" width="20" height="20" fill="#6EE7B7"/>
-    <text x="868" y="557" font-size="12" font-weight="bold" fill="#D1FAE5">Vòng 3 — Tách biệt Đặc quyền &amp; HITL</text>
-    <text x="868" y="574" font-size="11" fill="#CBD5E1">LLM chỉ tạo Draft · Card đọc Raw DB · Post-PIN Alias Commit</text>
+    <text x="868" y="557" font-size="12" font-weight="bold" fill="#D1FAE5">Lớp 3 — Tách biệt đặc quyền &amp; HITL</text>
+    <text x="868" y="574" font-size="11" fill="#CBD5E1">LLM chỉ tạo bản nháp · Card đọc Draft DB · Post-PIN alias</text>
   </g>
 
-  <!-- Footer -->
   <g id="cover-footer" data-pptx-bounds="56 642 1180 42">
     <line x1="56" y1="642" x2="1236" y2="642" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1"/>
     <text x="56" y="670" font-size="12.5" font-weight="600" fill="#E2E8F0">Đội thi: Kiệt (AI/ML) · Thắng (Frontend &amp; Core) · Nhân (Backend, QA &amp; Deploy)</text>

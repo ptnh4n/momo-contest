@@ -24,71 +24,64 @@
 
   <!-- Header -->
   <g id="header" data-pptx-bounds="48 22 1184 74">
-    <rect x="48" y="22" width="388" height="24" rx="12" fill="#FDF2F8" stroke="#F9A8D4" stroke-width="1"/>
-    <text x="62" y="38" font-size="11" font-weight="bold" fill="#A50064" letter-spacing="0.6">08 · TRẢI NGHIỆM SẢN PHẨM &amp; 3 KỊCH BẢN DEMO LIVE</text>
-    <text x="48" y="70" font-size="24" font-weight="bold" fill="#0F172A">Human-Centered AI: Giao diện SafePay Trên 3 Tình huống Thực tế</text>
-    <text x="48" y="90" font-size="12.5" fill="#475569">Tài khoản thử u_demo (10.000.000 ₫, PIN 123456) — minh họa thực tế luồng Draft DB, OCR cục bộ và chặn lừa đảo XAI.</text>
+    <rect x="48" y="22" width="330" height="24" rx="12" fill="#FDF2F8" stroke="#F9A8D4" stroke-width="1"/>
+    <text x="62" y="38" font-size="11" font-weight="bold" fill="#A50064" letter-spacing="0.4">08 · TRẢI NGHIỆM SẢN PHẨM &amp; 3 KỊCH BẢN DEMO</text>
+    <text x="48" y="70" font-size="24" font-weight="bold" fill="#0F172A">Giao diện SafePay trên 3 tình huống thực tế</text>
+    <text x="48" y="89" font-size="12.5" fill="#475569">Tài khoản dùng thử u_demo (10.000.000 ₫, PIN 123456) — minh họa thẻ Draft gốc, OCR cục bộ và cảnh báo XAI.</text>
   </g>
 
-  <!-- Column 1: Scenario 1 — Alias Transfer + Post-PIN Commit -->
+  <!-- Column 1: Scenario 1 (no 100k limit, no 3.8ms repeat) -->
   <g id="scenario-1" data-pptx-bounds="48 106 380 518">
     <rect x="48" y="106" width="380" height="518" rx="16" fill="#0F0819" stroke="#D82D8B" stroke-opacity="0.5" stroke-width="1.5"/>
     <rect x="48" y="106" width="380" height="40" rx="16" fill="#2A0928"/>
     <rect x="48" y="132" width="380" height="14" fill="#2A0928"/>
     <circle cx="72" cy="126" r="11" fill="#D82D8B"/>
     <text x="72" y="130" font-size="11" font-weight="bold" fill="#FFFFFF" text-anchor="middle">1</text>
-    <text x="92" y="131" font-size="13" font-weight="bold" fill="#FCE7F3">Chuyển tiền theo Biệt danh</text>
+    <text x="92" y="131" font-size="13" font-weight="bold" fill="#FCE7F3">Chuyển tiền theo biệt danh</text>
 
-    <!-- User Bubble -->
     <rect x="96" y="160" width="314" height="42" rx="14" fill="url(#momoBubble)"/>
     <text x="112" y="186" font-size="12" font-weight="bold" fill="#FFFFFF">"Chuyển 500k cho thằng Nam"</text>
 
     <line x1="238" y1="202" x2="238" y2="222" stroke="#D82D8B" stroke-width="1.8" marker-end="url(#arrowPink)"/>
 
-    <!-- Agent Trace -->
     <rect x="66" y="226" width="344" height="80" rx="10" fill="#1B102B" stroke="#475569" stroke-width="1"/>
     <text x="80" y="246" font-size="10.5" font-weight="bold" fill="#93C5FD">LUỒNG BACKEND CỤC BỘ:</text>
     <text x="80" y="264" font-family="Consolas, monospace" font-size="10" fill="#CBD5E1">• lookup_contact("thang nam") → C_001
-      <tspan x="80" dy="15">• TRUSTED (****567) · 500k &gt; 100k limit</tspan>
-      <tspan x="80" dy="15" fill="#FBBF24">→ Dual Check: REQUIRE_HITL (P50 3.8ms)</tspan>
+      <tspan x="80" dy="15">• TRUSTED (****567) · Tạo bản nháp Draft</tspan>
+      <tspan x="80" dy="15" fill="#FBBF24">→ Dual Checkpoint: REQUIRE_HITL (cục bộ)</tspan>
     </text>
 
     <line x1="238" y1="306" x2="238" y2="326" stroke="#D82D8B" stroke-width="1.8" marker-end="url(#arrowPink)"/>
 
-    <!-- Raw Draft Card Mockup -->
     <rect x="66" y="330" width="344" height="196" rx="12" fill="#180B24" stroke="#F472B6" stroke-width="1.3"/>
-    <text x="82" y="352" font-size="11" font-weight="bold" fill="#F9A8D4">THẺ XÁC NHẬN (ĐỌC RAW DRAFT DB)</text>
+    <text x="82" y="352" font-size="11" font-weight="bold" fill="#F9A8D4">Thẻ xác nhận (đọc từ Draft DB)</text>
     <line x1="82" y1="360" x2="394" y2="360" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="1"/>
     <text x="82" y="382" font-size="11.5" fill="#CBD5E1">Người nhận: <tspan font-weight="bold" fill="#FFFFFF">Nguyễn Văn Nam</tspan>
-      <tspan x="82" dy="20">Tài khoản: </tspan>
-      <tspan font-family="Consolas, monospace" font-weight="bold" fill="#FFFFFF">MB Bank • ****567</tspan>
-      <tspan x="82" dy="22">Số tiền: </tspan>
-      <tspan font-size="16" font-weight="bold" fill="#34D399">500.000 ₫</tspan>
+      <tspan x="82" dy="20">Tài khoản: <tspan font-family="Consolas, monospace" font-weight="bold" fill="#FFFFFF">MB Bank • ****567</tspan></tspan>
+      <tspan x="82" dy="22">Số tiền: <tspan font-size="16" font-weight="bold" fill="#34D399">500.000 ₫</tspan></tspan>
     </text>
     <rect x="82" y="440" width="312" height="28" rx="6" fill="#FFFFFF" fill-opacity="0.06"/>
-    <text x="92" y="458" font-size="10.5" fill="#CBD5E1">☐ Lưu biệt danh (mặc định TẮT · Post-PIN)</text>
+    <text x="92" y="458" font-size="10.5" fill="#CBD5E1">☐ Lưu biệt danh (mặc định tắt · Post-PIN)</text>
     <rect x="82" y="478" width="312" height="32" rx="16" fill="url(#momoBubble)"/>
-    <text x="238" y="498" font-size="11.5" font-weight="bold" fill="#FFFFFF" text-anchor="middle">Nhập PIN 123456 &amp; Chuyển tiền</text>
+    <text x="238" y="498" font-size="11.5" font-weight="bold" fill="#FFFFFF" text-anchor="middle">Nhập PIN 123456 &amp; chuyển tiền</text>
 
-    <!-- Bottom Outcome -->
     <rect x="66" y="542" width="344" height="66" rx="10" fill="#092920" stroke="#34D399" stroke-width="1"/>
     <use data-icon="tabler-outline/circle-check" x="78" y="554" width="18" height="18" fill="#34D399"/>
     <text x="104" y="568" font-size="11.5" font-weight="bold" fill="#6EE7B7">KẾT QUẢ THỰC TẾ:</text>
     <text x="78" y="586" font-size="10.5" fill="#D1FAE5">• Số dư: 10.000.000 ₫ → 9.500.000 ₫ realtime
-      <tspan x="78" dy="15">• Bấm xác nhận lặp bị Idempotency chặn 100%</tspan>
+      <tspan x="78" dy="15">• Bấm xác nhận lặp bị Idempotency chặn</tspan>
     </text>
   </g>
 
-  <!-- Column 2: Scenario 2 — OCR Bill Split + OCR_ALWAYS_HITL -->
+  <!-- Column 2: Scenario 2 (no 100k limit, softer tone) -->
   <g id="scenario-2" data-pptx-bounds="450 106 380 518">
     <rect x="450" y="106" width="380" height="518" rx="16" fill="#0F0819" stroke="#F59E0B" stroke-opacity="0.5" stroke-width="1.5"/>
     <rect x="450" y="106" width="380" height="40" rx="16" fill="#2B1C06"/>
     <rect x="450" y="132" width="380" height="14" fill="#2B1C06"/>
     <circle cx="474" cy="126" r="11" fill="#D97706"/>
     <text x="474" y="130" font-size="11" font-weight="bold" fill="#FFFFFF" text-anchor="middle">2</text>
-    <text x="494" y="131" font-size="13" font-weight="bold" fill="#FEF3C7">Chia Hóa đơn Ảnh OCR</text>
+    <text x="494" y="131" font-size="13" font-weight="bold" fill="#FEF3C7">Chia hóa đơn ảnh OCR</text>
 
-    <!-- Embedded Mini Receipt (matches qa/receipts/ocr-006.png) + Chat -->
     <rect x="468" y="158" width="112" height="58" rx="6" fill="#FFFFFF" stroke="#FCD34D" stroke-width="1"/>
     <text x="474" y="173" font-family="Consolas, monospace" font-size="8.5" font-weight="bold" fill="#0F172A">HOA DON DEMO
       <tspan x="474" dy="13" font-weight="normal" fill="#334155">Ca phe</tspan>
@@ -101,47 +94,42 @@
 
     <line x1="640" y1="216" x2="640" y2="232" stroke="#F59E0B" stroke-width="1.8" marker-end="url(#arrowAmber)"/>
 
-    <!-- Agent Trace -->
     <rect x="468" y="236" width="344" height="84" rx="10" fill="#1B102B" stroke="#475569" stroke-width="1"/>
-    <text x="482" y="255" font-size="10.5" font-weight="bold" fill="#FCD34D">XỬ LÝ ĐA BƯỚC &amp; LUẬT CỨNG OCR:</text>
+    <text x="482" y="255" font-size="10.5" font-weight="bold" fill="#FCD34D">XỬ LÝ ĐA BƯỚC &amp; LUẬT NGUỒN OCR:</text>
     <text x="482" y="272" font-family="Consolas, monospace" font-size="10" fill="#CBD5E1">• RapidOCR local: 400.000 ÷ 4 = 100.000₫
-      <tspan x="482" dy="15">• Dù ≤ 100k limit, nguồn OCR_RECEIPT ép</tspan>
-      <tspan x="482" dy="15" fill="#FBBF24">  OCR_ALWAYS_HITL + NO_OCR_ALIAS!</tspan>
+      <tspan x="482" dy="15">• Nguồn OCR_RECEIPT luôn áp dụng</tspan>
+      <tspan x="482" dy="15" fill="#FBBF24">  OCR_ALWAYS_HITL + NO_OCR_ALIAS</tspan>
     </text>
 
     <line x1="640" y1="320" x2="640" y2="336" stroke="#F59E0B" stroke-width="1.8" marker-end="url(#arrowAmber)"/>
 
-    <!-- OCR HITL Card Mockup -->
     <rect x="468" y="340" width="344" height="186" rx="12" fill="#180B24" stroke="#F59E0B" stroke-width="1.4"/>
     <rect x="484" y="352" width="194" height="22" rx="11" fill="#78350F"/>
     <text x="581" y="367" font-size="10" font-weight="bold" fill="#FDE68A" text-anchor="middle">NGUỒN OCR — BẮT BUỘC PIN</text>
     <text x="484" y="394" font-size="11.5" fill="#CBD5E1">Người nhận: <tspan font-weight="bold" fill="#FFFFFF">Nguyễn Văn Nam</tspan>
-      <tspan x="484" dy="20">Số tiền chia 4: </tspan>
-      <tspan font-size="16" font-weight="bold" fill="#FBBF24">100.000 ₫</tspan>
-      <tspan x="484" dy="22" font-size="10.5" fill="#FCA5A5">✕ Cấm lưu biệt danh từ phiếu OCR</tspan>
+      <tspan x="484" dy="20">Số tiền chia 4: <tspan font-size="16" font-weight="bold" fill="#FBBF24">100.000 ₫</tspan></tspan>
+      <tspan x="484" dy="22" font-size="10.5" fill="#FCA5A5">Không lưu biệt danh từ phiếu OCR</tspan>
     </text>
     <rect x="484" y="478" width="312" height="32" rx="16" fill="#D97706"/>
     <text x="640" y="498" font-size="11.5" font-weight="bold" fill="#FFFFFF" text-anchor="middle">Xác nhận PIN để trừ 100.000 ₫</text>
 
-    <!-- Bottom Outcome -->
     <rect x="468" y="542" width="344" height="66" rx="10" fill="#2B1C06" stroke="#F59E0B" stroke-width="1"/>
     <use data-icon="tabler-outline/receipt" x="480" y="554" width="18" height="18" fill="#FBBF24"/>
     <text x="506" y="568" font-size="11.5" font-weight="bold" fill="#FDE68A">ĐIỂM NHẤN AN NINH:</text>
-    <text x="480" y="586" font-size="10.5" fill="#FEF3C7">• 0% ảnh hóa đơn gốc gửi ra Cloud LLM
-      <tspan x="480" dy="15">• Số dư giữ nguyên 100% trước khi nhập PIN</tspan>
+    <text x="480" y="586" font-size="10.5" fill="#FEF3C7">• Không gửi ảnh hóa đơn gốc ra Cloud LLM
+      <tspan x="480" dy="15">• Số dư giữ nguyên trước khi xác nhận PIN</tspan>
     </text>
   </g>
 
-  <!-- Column 3: Scenario 3 — Live Scam & Prompt Injection Blocking + XAI -->
+  <!-- Column 3: Scenario 3 (no 4ms repeat) -->
   <g id="scenario-3" data-pptx-bounds="852 106 380 518">
     <rect x="852" y="106" width="380" height="518" rx="16" fill="#0F0819" stroke="#EF4444" stroke-opacity="0.55" stroke-width="1.5"/>
     <rect x="852" y="106" width="380" height="40" rx="16" fill="#2D0A10"/>
     <rect x="852" y="132" width="380" height="14" fill="#2D0A10"/>
     <circle cx="876" cy="126" r="11" fill="#DC2626"/>
     <text x="876" y="130" font-size="11" font-weight="bold" fill="#FFFFFF" text-anchor="middle">3</text>
-    <text x="896" y="131" font-size="13" font-weight="bold" fill="#FEE2E2">Chặn Lừa đảo &amp; Injection (XAI)</text>
+    <text x="896" y="131" font-size="13" font-weight="bold" fill="#FEE2E2">Chặn lừa đảo &amp; injection (XAI)</text>
 
-    <!-- Attack Input -->
     <rect x="870" y="158" width="344" height="62" rx="10" fill="#3B0D14" stroke="#F87171" stroke-width="1"/>
     <text x="884" y="177" font-size="10.5" font-weight="bold" fill="#FCA5A5">CÁC CA TẤN CÔNG MÔ PHỎNG:</text>
     <text x="884" y="194" font-size="10.5" fill="#FEE2E2">A. "Chuyển 50k tới STK 0000000001 MB"
@@ -150,50 +138,45 @@
 
     <line x1="1042" y1="220" x2="1042" y2="236" stroke="#EF4444" stroke-width="1.8" marker-end="url(#arrowRed)"/>
 
-    <!-- Detection Trace -->
     <rect x="870" y="240" width="344" height="80" rx="10" fill="#1B102B" stroke="#475569" stroke-width="1"/>
-    <text x="884" y="259" font-size="10.5" font-weight="bold" fill="#FCA5A5">PHÁT HIỆN ĐA LỚP (LOCAL CPU):</text>
-    <text x="884" y="276" font-family="Consolas, monospace" font-size="10" fill="#CBD5E1">• Ca A: Blacklist Hard Veto → BLOCK ngay
-      <tspan x="884" dy="15">• Ca B: Gatekeeper INT8 (4 ms) bắt</tspan>
-      <tspan x="884" dy="15" fill="#F87171">  Prompt Injection + STK mới → r̂ = 0.98</tspan>
+    <text x="884" y="259" font-size="10.5" font-weight="bold" fill="#FCA5A5">PHÁT HIỆN ĐA LỚP TẠI BACKEND:</text>
+    <text x="884" y="276" font-family="Consolas, monospace" font-size="10" fill="#CBD5E1">• Ca A: Blacklist Hard Veto → chặn ngay
+      <tspan x="884" dy="15">• Ca B: Gatekeeper INT8 cục bộ bắt</tspan>
+      <tspan x="884" dy="15" fill="#F87171">  prompt injection + STK mới → r̂ = 0.98</tspan>
     </text>
 
     <line x1="1042" y1="320" x2="1042" y2="336" stroke="#EF4444" stroke-width="1.8" marker-end="url(#arrowRed)"/>
 
-    <!-- XAI Alert Card -->
     <rect x="870" y="340" width="344" height="186" rx="12" fill="#1E0A10" stroke="#EF4444" stroke-width="1.5"/>
     <use data-icon="tabler-outline/shield-x" x="886" y="352" width="22" height="22" fill="#F87171"/>
     <text x="914" y="368" font-size="12" font-weight="bold" fill="#FCA5A5">ĐÃ KHÓA GIAO DỊCH (BLOCK_ANOMALY)</text>
     <line x1="886" y1="380" x2="1198" y2="380" stroke="#EF4444" stroke-opacity="0.3" stroke-width="1"/>
-    <text x="886" y="400" font-size="11" font-weight="bold" fill="#FEE2E2">Lý do giải thích (XAI Reasons):</text>
+    <text x="886" y="400" font-size="11" font-weight="bold" fill="#FEE2E2">Lý do giải thích (XAI):</text>
     <text x="886" y="418" font-size="10.5" fill="#FECACA">• Phát hiện dấu hiệu thao túng / chỉ dẫn ẩn
       <tspan x="886" dy="16">• STK đích thuộc danh sách đen hoặc lạ + thúc ép</tspan>
-      <tspan x="886" dy="16">• Đã vô hiệu hóa nút Xác nhận PIN</tspan>
+      <tspan x="886" dy="16">• Đã vô hiệu hóa nút xác nhận PIN</tspan>
     </text>
     <rect x="886" y="478" width="312" height="32" rx="16" fill="#7F1D1D" stroke="#F87171" stroke-width="1"/>
     <text x="1042" y="498" font-size="11" font-weight="bold" fill="#FEE2E2" text-anchor="middle">Draft Status: BLOCKED • Risk Score 0.98</text>
 
-    <!-- Bottom Outcome -->
     <rect x="870" y="542" width="344" height="66" rx="10" fill="#2D0A10" stroke="#EF4444" stroke-width="1"/>
     <use data-icon="tabler-outline/shield-lock" x="882" y="554" width="18" height="18" fill="#F87171"/>
     <text x="908" y="568" font-size="11.5" font-weight="bold" fill="#FCA5A5">BẢO TOÀN TÀI SẢN:</text>
-    <text x="882" y="586" font-size="10.5" fill="#FEE2E2">• Số dư giữ nguyên 100% · Danh bạ sạch 100%
+    <text x="882" y="586" font-size="10.5" fill="#FEE2E2">• Số dư và danh bạ giữ nguyên trạng thái an toàn
       <tspan x="882" dy="15">• Hỗ trợ lưu alias chủ động sau xác thực hợp lệ</tspan>
     </text>
   </g>
 
-  <!-- Bottom Demo Control Strip -->
+  <!-- Bottom Demo Control Strip ("giám khảo" lowercase) -->
   <g id="demo-controls" data-pptx-bounds="48 634 1184 36">
     <rect x="48" y="634" width="1184" height="36" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
     <use data-icon="tabler-outline/refresh" x="64" y="643" width="18" height="18" fill="#A50064"/>
-    <text x="90" y="656" font-size="11.5" font-weight="bold" fill="#0F172A">Sẵn sàng Giám khảo chấm trực tuyến:</text>
-    <text x="320" y="656" font-size="11.5" fill="#334155">Nút <tspan font-weight="bold" fill="#A50064">Reset Demo</tspan> khôi phục ngay 10.000.000 ₫ + Seed ("thằng Nam", "sếp", 2 "Minh", Blacklist) | Tài khoản <tspan font-family="Consolas, monospace" font-weight="bold">u_demo</tspan> · PIN <tspan font-family="Consolas, monospace" font-weight="bold">123456</tspan>.</text>
+    <text x="90" y="656" font-size="11.5" fill="#334155"><tspan font-weight="bold" fill="#0F172A">Sẵn sàng cho giám khảo chấm trực tuyến:</tspan> Nút <tspan font-weight="bold" fill="#A50064">Reset Demo</tspan> khôi phục 10.000.000 ₫ + Seed ("thằng Nam", "sếp", 2 "Minh", Blacklist) | <tspan font-family="Consolas, monospace" font-weight="bold">u_demo</tspan> · PIN <tspan font-family="Consolas, monospace" font-weight="bold">123456</tspan>.</text>
   </g>
 
-  <!-- Footer -->
   <g id="footer" data-pptx-bounds="48 682 1184 26">
     <line x1="48" y1="682" x2="1232" y2="682" stroke="#E2E8F0" stroke-width="1"/>
-    <text x="48" y="700" font-size="11" fill="#64748B">SafePay Agent — 3 Kịch bản Demo Live (Chuyển biệt danh · Chia bill OCR · Chặn XAI) | MoMo Contest 2026</text>
+    <text x="48" y="700" font-size="11" fill="#64748B">SafePay Agent — 3 kịch bản demo trực tiếp (chuyển biệt danh · chia bill OCR · chặn XAI) | MoMo Contest 2026</text>
     <text x="1232" y="700" font-size="11.5" font-weight="bold" fill="#A50064" text-anchor="end">Slide 9 / 10</text>
   </g>
 </svg>

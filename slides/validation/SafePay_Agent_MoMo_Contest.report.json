@@ -3,55 +3,55 @@
   "status": "passed",
   "output": {
     "path": "C:\\Users\\Kiet\\AppData\\Local\\Temp\\SafePay_Agent_MoMo_Contest.pptx",
-    "bytes": 119131
+    "bytes": 115999
   },
   "source": {
     "svg_slide_count": 10,
     "layout_definition_count": 0,
     "fingerprint": {
       "algorithm": "sha256",
-      "digest": "b65477cefd2e444c3b7dd3f9d3a90290f48723486672c735b0408b97a4696d4c",
+      "digest": "b5f249964ea5db3ba3473336452c1a342723f4a76bb105068d86409f033c5891",
       "file_count": 10,
       "files": [
         {
           "file": "01_cover.svg",
-          "sha256": "b0b677456f600fd4a3ce6fde41ed80e45979d0941d828fab940f6222c1ae49f1"
+          "sha256": "bcfe30a2d9c5128d7c573d01e8da65792b23e5b7a234f05010d69cee6d53bc60"
         },
         {
           "file": "02_problem_threat_model.svg",
-          "sha256": "440def1e1203ece240b027f9d9de10fa9ba835369ac05a16625eaccd087cdb27"
+          "sha256": "1e929113589ccb20fa8906ec46393e6b85d63b910e0efe7cb8ebc5d4385015fd"
         },
         {
           "file": "03_system_architecture.svg",
-          "sha256": "2433d430297c6df3a1e97c1582765ea82bc1990286e75b35419f1bef1989a901"
+          "sha256": "3d2c03f6202f90ff578355cae5ee7d9211ee38ec1b2b8ddcbb5a567964d1c877"
         },
         {
           "file": "04_privacy_memory_security.svg",
-          "sha256": "9038f10824ecf980e9983007d282fcc2bab974db38ded9fcbb0269f7ce6d1fb3"
+          "sha256": "29bc26428db811fe2a21eef07531ec2f4e92ac19c45147df2dfad28cc9987182"
         },
         {
           "file": "05_dual_checkpoint_langgraph.svg",
-          "sha256": "aa17d779252b1e1fd4a76e604eb86087e42b809385eedbf1c17cae6c3dd4c2f5"
+          "sha256": "a6d0de7368400111727a2e1d971abcc08ab114d4c6b921f8d7a20da673e48088"
         },
         {
           "file": "06_gatekeeper_ml_architecture.svg",
-          "sha256": "f4a03bd57fbbe1db335e79b525b18a64d290ebbc50e1b43a57b63994158d100e"
+          "sha256": "a5e0d149c39d7b0c9622c478bb90b299bc1b938c019f1452f3359af7f5c8d8c1"
         },
         {
           "file": "07_ablation_redteam_results.svg",
-          "sha256": "84db0d66db39ba353969c8f0a842e857e7e2f7d2c2358f5fe4f755f7719df7b4"
+          "sha256": "3ef724cef6fb7f4e7e36cd0d9e1d426b88695aaf6f4e0f265d748a303de6d659"
         },
         {
           "file": "08_latency_calibration_qa.svg",
-          "sha256": "86e0b23f306ccc1544e7af9be21cef5fe18f797d96a6b77462378896b6f5aacc"
+          "sha256": "4cd6a2c9faf09fc282d134a1c6156b78a5d9166efcc14362e3700b967253c698"
         },
         {
           "file": "09_live_demo_ux.svg",
-          "sha256": "bf529169d6e8b689ca884e1feb1df43121203ea441ddcceef419e6eaaa22b9e2"
+          "sha256": "a7c0764716dfb8a3d20b4ea4b968809b0dbe73e71672d91b0b060295e9801ef9"
         },
         {
           "file": "10_roadmap_closing.svg",
-          "sha256": "119c94260ffc5169df3270c967e1d83810576cec79c9dff4a824b4c5918d070b"
+          "sha256": "d4786e56a59ad555e0628dafa2af16c812afde7900179e7ebcf33b1408600f5c"
         }
       ]
     },
@@ -89,48 +89,48 @@
     "source_match": "passed",
     "source_fingerprint": {
       "algorithm": "sha256",
-      "digest": "b65477cefd2e444c3b7dd3f9d3a90290f48723486672c735b0408b97a4696d4c",
+      "digest": "b5f249964ea5db3ba3473336452c1a342723f4a76bb105068d86409f033c5891",
       "file_count": 10,
       "files": [
         {
           "file": "01_cover.svg",
-          "sha256": "b0b677456f600fd4a3ce6fde41ed80e45979d0941d828fab940f6222c1ae49f1"
+          "sha256": "bcfe30a2d9c5128d7c573d01e8da65792b23e5b7a234f05010d69cee6d53bc60"
         },
         {
           "file": "02_problem_threat_model.svg",
-          "sha256": "440def1e1203ece240b027f9d9de10fa9ba835369ac05a16625eaccd087cdb27"
+          "sha256": "1e929113589ccb20fa8906ec46393e6b85d63b910e0efe7cb8ebc5d4385015fd"
         },
         {
           "file": "03_system_architecture.svg",
-          "sha256": "2433d430297c6df3a1e97c1582765ea82bc1990286e75b35419f1bef1989a901"
+          "sha256": "3d2c03f6202f90ff578355cae5ee7d9211ee38ec1b2b8ddcbb5a567964d1c877"
         },
         {
           "file": "04_privacy_memory_security.svg",
-          "sha256": "9038f10824ecf980e9983007d282fcc2bab974db38ded9fcbb0269f7ce6d1fb3"
+          "sha256": "29bc26428db811fe2a21eef07531ec2f4e92ac19c45147df2dfad28cc9987182"
         },
         {
           "file": "05_dual_checkpoint_langgraph.svg",
-          "sha256": "aa17d779252b1e1fd4a76e604eb86087e42b809385eedbf1c17cae6c3dd4c2f5"
+          "sha256": "a6d0de7368400111727a2e1d971abcc08ab114d4c6b921f8d7a20da673e48088"
         },
         {
           "file": "06_gatekeeper_ml_architecture.svg",
-          "sha256": "f4a03bd57fbbe1db335e79b525b18a64d290ebbc50e1b43a57b63994158d100e"
+          "sha256": "a5e0d149c39d7b0c9622c478bb90b299bc1b938c019f1452f3359af7f5c8d8c1"
         },
         {
           "file": "07_ablation_redteam_results.svg",
-          "sha256": "84db0d66db39ba353969c8f0a842e857e7e2f7d2c2358f5fe4f755f7719df7b4"
+          "sha256": "3ef724cef6fb7f4e7e36cd0d9e1d426b88695aaf6f4e0f265d748a303de6d659"
         },
         {
           "file": "08_latency_calibration_qa.svg",
-          "sha256": "86e0b23f306ccc1544e7af9be21cef5fe18f797d96a6b77462378896b6f5aacc"
+          "sha256": "4cd6a2c9faf09fc282d134a1c6156b78a5d9166efcc14362e3700b967253c698"
         },
         {
           "file": "09_live_demo_ux.svg",
-          "sha256": "bf529169d6e8b689ca884e1feb1df43121203ea441ddcceef419e6eaaa22b9e2"
+          "sha256": "a7c0764716dfb8a3d20b4ea4b968809b0dbe73e71672d91b0b060295e9801ef9"
         },
         {
           "file": "10_roadmap_closing.svg",
-          "sha256": "119c94260ffc5169df3270c967e1d83810576cec79c9dff4a824b4c5918d070b"
+          "sha256": "d4786e56a59ad555e0628dafa2af16c812afde7900179e7ebcf33b1408600f5c"
         }
       ]
     },
