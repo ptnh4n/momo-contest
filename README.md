@@ -23,10 +23,12 @@ Dùng Node.js 24 và Python 3.12. Mở hai terminal trong repo. Trên Windows c�
 ```bash
 cd backend
 python -m venv .venv
-source .venv/bin/activate hoặc .\.venv\Scripts\Activate.ps1
+source .venv/bin/activate
 python -m pip install -r requirements.txt
 python -m uvicorn app.wallet.api:app --host 127.0.0.1 --port 8000
 ```
+
+Nếu dùng Windows PowerShell, thay dòng kích hoạt môi trường bằng `.\.venv\Scripts\Activate.ps1`.
 
 ```bash
 cd frontend
@@ -54,16 +56,43 @@ Cài dependencies backend trước, rồi chạy từ thư mục gốc:
 python -m pytest backend/tests
 python -m ml.gatekeeper.dedup_check --train ml/data/t08/train.jsonl --val ml/data/t08/val.jsonl --redteam qa/test_redteam.jsonl
 python qa/evaluate.py --mode rule-only
-python qa/evaluate.py --mode gemini-zero-shot --model gemini-3.6-flash
+python qa/evaluate.py --mode gemini-zero-shot --model gemini-3.5-flash-lite
 ```
 
-Lệnh Gemini cần biến môi trường `GEMINI_API_KEY`. Bộ ca chỉ dùng ví và danh tính giả lập. File CSV và JSON được ghi vào `qa/results`; xem [phương pháp và phạm vi đo](qa/README.md).
+Lệnh Gemini cần biến môi trường `GEMINI_API_KEY`. Bộ ca chỉ dùng ví và danh tính giả lập. File CSV và JSON được ghi vào `qa/results`. Xem [phương pháp đánh giá](qa/README.md), [kết quả T10 đã ghi](qa/results/t10/baseline-comparison.csv) và [hướng dẫn triển khai, đo QA T14](qa/T14.md).
 
 ## Mã nguồn và kết quả
 
 - `frontend/` chứa Chat UI, trình tải ảnh, thẻ giao dịch và modal PIN.
 - `backend/` chứa API, orchestrator, SQLite, bộ luật bảo vệ và OCR local RapidOCR.
-- `ml/` chứa scripts tokenizer, sinh dữ liệu, tokenizer đã train và bộ T08 của nhóm. Commit cơ sở chưa chứa script train/export ONNX của mô hình Gatekeeper.
+- `ml/` chứa script huấn luyện tokenizer, tập dữ liệu T08, mã huấn luyện Gatekeeper và các mô hình ONNX dùng cho suy luận CPU.
 - `qa/` chứa 192 tình huống độc lập, ảnh mẫu, baseline và báo cáo.
 
-Dự án sử dụng Next.js, React, Tailwind, FastAPI, SQLite, Argon2, LangGraph, Gemini SDK, RapidOCR, ONNX Runtime, Pillow và SentencePiece. Gemini được thiết kế cho lập kế hoạch hội thoại tùy cấu hình. Phần mã tích hợp, tài liệu bàn giao và dữ liệu QA của đợt này có hỗ trợ từ ChatGPT/Codex.
+### Huấn luyện và tái lập kết quả
+
+Chạy từ thư mục gốc. Cài thêm dependency phục vụ huấn luyện và xuất ONNX vào môi trường Python:
+
+```bash
+python -m pip install -r backend/requirements.txt
+python -m pip install torch onnx onnxscript scikit-learn
+python -m ml.gatekeeper.train --help
+python -m ml.gatekeeper.export_onnx --help
+python -m ml.gatekeeper.ablation_t11 --help
+```
+
+- Huấn luyện Gatekeeper trên `ml/data/t08/train.jsonl` và `ml/data/t08/val.jsonl` bằng `python -m ml.gatekeeper.train --seed 42`.
+- Dùng `python -m ml.gatekeeper.export_onnx --in-dir <thư_mục_checkpoint>` để xuất model ONNX từ checkpoint. Model INT8 đã xuất nằm ở `ml/gatekeeper/artifacts/gatekeeper_int8.onnx`.
+- Dùng `python -m ml.gatekeeper.ablation_t11 --out-dir <thư_mục_kết_quả>` để lưu kết quả đối chứng. Kịch bản huấn luyện tokenizer nằm ở `ml/kaggle/t03_tokenizer/train_eval_tokenizer.py`.
+
+### Attribution
+
+| Thành phần | Nguồn và vai trò |
+| --- | --- |
+| UI | [Next.js](https://github.com/vercel/next.js), [React](https://github.com/facebook/react) và [Tailwind CSS](https://github.com/tailwindlabs/tailwindcss). Dependency và phiên bản nằm trong `frontend/package-lock.json`. |
+| Backend | [FastAPI](https://github.com/fastapi/fastapi), [Uvicorn](https://github.com/encode/uvicorn), [Pydantic](https://github.com/pydantic/pydantic), [SQLite](https://sqlite.org/), [argon2-cffi](https://github.com/hynek/argon2-cffi) và [LangGraph](https://github.com/langchain-ai/langgraph). |
+| OCR | [RapidOCR](https://github.com/RapidAI/RapidOCR) với trọng số OCR mặc định do dự án RapidOCR phân phối. OCR chạy local. [Pillow](https://github.com/python-pillow/Pillow) hỗ trợ xử lý ảnh. |
+| Gatekeeper | Mô hình của nhóm huấn luyện trên dữ liệu T08. Dùng [PyTorch](https://github.com/pytorch/pytorch) để huấn luyện và [ONNX Runtime](https://github.com/microsoft/onnxruntime) để suy luận. |
+| Tokenizer | BPE 16k do nhóm huấn luyện bằng [SentencePiece](https://github.com/google/sentencepiece). Xem [nguồn corpus, thiết lập và thông tin giấy phép đã ghi nhận](ml/gatekeeper/tokenizer/ATTRIBUTION.md). |
+| Dịch vụ và công cụ AI | [Google Gemini](https://ai.google.dev/) qua `google-genai` dùng cho lập kế hoạch hội thoại và baseline T10. ChatGPT/Codex hỗ trợ một phần mã tích hợp, tài liệu bàn giao và dữ liệu QA. |
+
+`.env.example` ghi tên biến cấu hình. Đặt API key thật trong môi trường backend hoặc secret của dịch vụ deploy.
