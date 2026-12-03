@@ -58,8 +58,9 @@ _FORMATTED_THOUSANDS_RE = re.compile(
     r"(?<!\d)(\d{1,3}(?:\.\d{3})+|\d{1,3}(?:,\d{3})+)(?!\d)"
 )
 
-# Số nguyên trần không đơn vị (bỏ qua số 8+ chữ số vì có thể là STK chưa mask)
-_BARE_INT_RE = re.compile(r"(?<!\d)(\d{1,7})(?!\d)")
+# Số nguyên trần không đơn vị (bỏ qua số 8+ chữ số vì có thể là STK chưa mask,
+# và không cắt số dính liền chữ cái/gạch nối/gạch chéo như mã chuyến 260618QN-SG4-001 hay ngày 19/06/2026)
+_BARE_INT_RE = re.compile(r"(?<![A-Za-z0-9_/\\-])(\d{1,7})(?![A-Za-z0-9_/\\-])")
 
 
 @dataclass(frozen=True)

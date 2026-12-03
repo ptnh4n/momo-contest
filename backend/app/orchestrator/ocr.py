@@ -11,21 +11,71 @@ from __future__ import annotations
 
 import base64
 from dataclasses import dataclass
+import gc
+import io
+import os
 import re
 import threading
 import time
 from typing import Any, Callable
+import unicodedata
 from uuid import uuid4
 
+from app.core.text_norm import normalize_text
 from app.orchestrator.privacy_guard import PrivacyGuard
 from app.wallet.currency_parser import parse_currency
 from app.wallet.privacy_proxy import DEFAULT_TTL_SECONDS
 
 _DATA_URL_PREFIX_RE = re.compile(r"^data:image/[^;]+;base64,", re.IGNORECASE)
 _ACCT_TOKEN_RE = re.compile(r"<ACCT_\d+>")
-_TOTAL_LINE_RE = re.compile(
-    r"(?i)(?:tổng\s*cộng|tong\s*cong|tổng\s*tiền|tong\s*tien|thành\s*tiền|thanh\s*tien|"
-    r"tổng\s*thanh\s*toán|tong\s*thanh\s*toan|phải\s*trả|phai\s*tra|total)"
+_PLACEHOLDER_RE = re.compile(r"<(?:ACCT|PHONE|CCCD)_\d+>", re.IGNORECASE)
+_DATE_RE = re.compile(r"\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b")
+_ALNUM_CODE_RE = re.compile(
+    r"\b(?=[A-Za-z0-9-]*[A-Za-z])(?=[A-Za-z0-9-]*\d)[A-Za-z0-9-]+\b"
+)
+_FORMATTED_OR_EXPLICIT_RE = re.compile(
+    r"(?<!\d)(?:"
+    r"\d+\s*(?:tr|triệu|trieu)\s*\d{1,3}\b"
+    r"|\d+(?:[.,]\d+)?\s*(?:tr|triệu|trieu)\b"
+    r"|\d+(?:[.,]\d+)?\s*(?:k|nghìn|nghin|ngàn|ngan)\b"
+    r"|(?:\d{1,3}(?:[.,]\d{3})+|\d+)\s*(?:vnđ|vnd|đồng|dong|đ|d)\b"
+    r"|\d{1,3}(?:\.\d{3})+(?!\d)"
+    r"|\d{1,3}(?:,\d{3})+(?!\d)"
+    r")",
+    re.IGNORECASE,
+)
+_BARE_INT_RE = re.compile(r"(?<![A-Za-z0-9_/\\-])(\d{1,7})(?![A-Za-z0-9_/\\-])")
+
+_PRIORITY_1_TOTAL_LABELS: tuple[str, ...] = (
+    "tong thanh toan",
+    "can thanh toan",
+    "tong cong",
+    "tong tien",
+    "phai tra",
+    "thanh toan",
+    "grand total",
+    "amount due",
+    "total",
+)
+_PRIORITY_2_TOTAL_LABELS: tuple[str, ...] = (
+    "thanh tien",
+    "cong tien hang",
+    "tam tinh",
+    "subtotal",
+)
+_METADATA_LINE_LABELS: tuple[str, ...] = (
+    "dh:",
+    "ma don",
+    "chuyen:",
+    "sdt",
+    "dt:",
+    "ngay",
+    "gio",
+    "httt:",
+    "khach gui",
+    "khach nhan",
+    "hang hoa",
+    "don gia",
 )
 
 _BANK_ALIASES: tuple[tuple[re.Pattern[str], str], ...] = (
@@ -108,6 +158,48 @@ _ocr_lock = threading.Lock()
 _ocr_engine: Any = None
 
 
+def _get_ocr_max_side() -> int:
+    raw = os.environ.get("SAFEPAY_OCR_MAX_SIDE", "1280").strip()
+    try:
+        return max(512, int(raw))
+    except ValueError:
+        return 1280
+
+
+def _get_ocr_threads() -> int:
+    raw = os.environ.get("SAFEPAY_OCR_THREADS", "2").strip()
+    try:
+        return max(1, int(raw))
+    except ValueError:
+        return 2
+
+
+def _prepare_image_bytes(image_bytes: bytes, max_side: int) -> bytes:
+    """Chuẩn hóa hướng EXIF và thu nhỏ ảnh quá lớn để giữ Peak RAM thấp khi OCR."""
+    try:
+        from PIL import Image, ImageOps
+
+        with Image.open(io.BytesIO(image_bytes)) as img:
+            exif = img.getexif()
+            orientation = exif.get(0x0112, 1) if exif is not None else 1
+            needs_transpose = orientation not in (None, 1)
+            needs_resize = max(img.size) > max_side
+            if not needs_transpose and not needs_resize:
+                return image_bytes
+
+            prepared = ImageOps.exif_transpose(img) if needs_transpose else img
+            if max(prepared.size) > max_side:
+                prepared = prepared.copy()
+                prepared.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
+            if prepared.mode != "RGB":
+                prepared = prepared.convert("RGB")
+            buf = io.BytesIO()
+            prepared.save(buf, format="JPEG", quality=90)
+            return buf.getvalue()
+    except Exception:
+        return image_bytes
+
+
 def _get_rapidocr_engine() -> Any:
     global _ocr_engine
     if _ocr_engine is not None:
@@ -116,19 +208,196 @@ def _get_rapidocr_engine() -> Any:
         if _ocr_engine is None:
             from rapidocr import RapidOCR
 
-            _ocr_engine = RapidOCR()
+            max_side = _get_ocr_max_side()
+            threads = _get_ocr_threads()
+            _ocr_engine = RapidOCR(
+                params={
+                    "Global.use_cls": False,
+                    "Global.max_side_len": max_side,
+                    "EngineConfig.onnxruntime.intra_op_num_threads": threads,
+                    "EngineConfig.onnxruntime.inter_op_num_threads": 1,
+                    "EngineConfig.onnxruntime.enable_cpu_mem_arena": False,
+                    "Rec.rec_batch_num": 2,
+                }
+            )
     return _ocr_engine
+
+
+@dataclass
+class _OcrBoxItem:
+    x_min: float
+    y_mid: float
+    height: float
+    text: str
+
+
+def _group_ocr_boxes_into_lines(boxes: Any, txts: Any) -> list[str]:
+    """Nhóm các box OCR cùng hàng ngang theo tọa độ (y, x) để giữ nguyên bảng hóa đơn."""
+    if not txts:
+        return []
+
+    flat_lines = [str(line).strip() for line in txts if str(line).strip()]
+    if boxes is None:
+        return flat_lines
+
+    try:
+        if len(boxes) != len(txts):
+            return flat_lines
+    except TypeError:
+        return flat_lines
+
+    items: list[_OcrBoxItem] = []
+    try:
+        for box, raw_txt in zip(boxes, txts):
+            text = str(raw_txt).strip()
+            if not text:
+                continue
+            xs = [float(pt[0]) for pt in box]
+            ys = [float(pt[1]) for pt in box]
+            if not xs or not ys:
+                return flat_lines
+            y_min, y_max = min(ys), max(ys)
+            items.append(
+                _OcrBoxItem(
+                    x_min=min(xs),
+                    y_mid=(y_min + y_max) / 2.0,
+                    height=max(1.0, y_max - y_min),
+                    text=text,
+                )
+            )
+    except (TypeError, ValueError, IndexError):
+        return flat_lines
+
+    if not items:
+        return []
+
+    items.sort(key=lambda it: (it.y_mid, it.x_min))
+    rows: list[list[_OcrBoxItem]] = []
+    row_y_mids: list[float] = []
+    row_avg_heights: list[float] = []
+
+    for item in items:
+        if rows:
+            threshold = 0.5 * max(row_avg_heights[-1], item.height)
+            if abs(item.y_mid - row_y_mids[-1]) <= threshold:
+                rows[-1].append(item)
+                n = len(rows[-1])
+                row_y_mids[-1] = sum(it.y_mid for it in rows[-1]) / n
+                row_avg_heights[-1] = sum(it.height for it in rows[-1]) / n
+                continue
+        rows.append([item])
+        row_y_mids.append(item.y_mid)
+        row_avg_heights.append(item.height)
+
+    grouped: list[str] = []
+    for row in rows:
+        row.sort(key=lambda it: it.x_min)
+        joined = "  ".join(it.text for it in row).strip()
+        if joined:
+            grouped.append(joined)
+    return grouped
 
 
 def run_rapidocr_bytes(image_bytes: bytes) -> tuple[str, list[str], float]:
     """Chạy RapidOCR cục bộ trên bytes ảnh, trả về (text_gộp, các_dòng, latency_ms)."""
+    prepared_bytes = _prepare_image_bytes(image_bytes, max_side=_get_ocr_max_side())
     engine = _get_rapidocr_engine()
     t0 = time.perf_counter()
-    out = engine(image_bytes)
+    out = engine(prepared_bytes, use_cls=False)
     elapsed_ms = (time.perf_counter() - t0) * 1000.0
     txts = getattr(out, "txts", None)
-    lines = [str(line).strip() for line in txts if str(line).strip()] if txts else []
+    boxes = getattr(out, "boxes", None)
+    lines = _group_ocr_boxes_into_lines(boxes, txts)
+    gc.collect()
     return "\n".join(lines), lines, elapsed_ms
+
+
+def _strip_accents_1to1(text: str) -> str:
+    """Bỏ dấu từng ký tự nhưng giữ nguyên độ dài chuỗi để cắt đúng vị trí sau nhãn."""
+    out_chars: list[str] = []
+    for ch in text:
+        low = ch.lower().replace("đ", "d")
+        decomposed = unicodedata.normalize("NFD", low)
+        base = "".join(c for c in decomposed if unicodedata.category(c) != "Mn")
+        out_chars.append(base[0] if base else " ")
+    return "".join(out_chars)
+
+
+def _extract_line_amounts(line: str) -> tuple[list[int], list[int]]:
+    """
+    Trích các số tiền trên 1 dòng theo thứ tự trái -> phải:
+    - formatted_or_explicit: có đơn vị (k/tr/đ/vnd) hoặc phân cách hàng nghìn (150.000)
+    - bare_amounts: số nguyên trần >= 10_000 đã loại mã đơn/chuyến & ngày tháng
+    """
+    cleaned = _PLACEHOLDER_RE.sub(" ", line or "")
+    cleaned = _DATE_RE.sub(" ", cleaned)
+
+    formatted_or_explicit: list[int] = []
+    masked_spans = list(cleaned)
+    for m in _FORMATTED_OR_EXPLICIT_RE.finditer(cleaned):
+        if m.end() < len(cleaned) and cleaned[m.end()] in "-_/":
+            continue
+        cur = parse_currency(m.group(0))
+        if cur.status == "OK" and cur.amount is not None and cur.amount > 0:
+            formatted_or_explicit.append(cur.amount)
+            for idx in range(m.start(), m.end()):
+                masked_spans[idx] = " "
+
+    bare_source = _ALNUM_CODE_RE.sub(" ", "".join(masked_spans))
+    bare_amounts: list[int] = []
+    for m in _BARE_INT_RE.finditer(bare_source):
+        val = int(m.group(1))
+        if val >= 10_000:
+            bare_amounts.append(val)
+
+    return formatted_or_explicit, bare_amounts
+
+
+def _find_total_label_end(line: str, labels: tuple[str, ...]) -> int | None:
+    norm_1to1 = _strip_accents_1to1(line)
+    best_end: int | None = None
+    for lbl in labels:
+        pat = r"\b" + re.escape(lbl).replace(r"\ ", r"\s+") + r"\b"
+        for m in re.finditer(pat, norm_1to1):
+            if best_end is None or m.end() > best_end:
+                best_end = m.end()
+    return best_end
+
+
+def _is_metadata_line(line: str) -> bool:
+    norm = normalize_text(line)
+    return any(lbl in norm for lbl in _METADATA_LINE_LABELS)
+
+
+def _pick_amount_for_label_line(
+    lines: list[str],
+    idx: int,
+    label_end: int,
+    *,
+    allow_next_line_peek: bool,
+) -> int | None:
+    after_label = lines[idx][label_end:]
+    fmt_after, bare_after = _extract_line_amounts(after_label)
+    if fmt_after:
+        return fmt_after[-1]
+    if bare_after:
+        return bare_after[-1]
+
+    fmt_line, bare_line = _extract_line_amounts(lines[idx])
+    if fmt_line:
+        return fmt_line[-1]
+    if bare_line:
+        return bare_line[-1]
+
+    if allow_next_line_peek and idx + 1 < len(lines):
+        next_line = lines[idx + 1]
+        if not _is_metadata_line(next_line):
+            fmt_next, bare_next = _extract_line_amounts(next_line)
+            if fmt_next:
+                return fmt_next[-1]
+            if bare_next:
+                return bare_next[-1]
+    return None
 
 
 def parse_receipt_hints(masked_text: str, *, require_total_label: bool = False) -> dict[str, Any]:
@@ -140,23 +409,47 @@ def parse_receipt_hints(masked_text: str, *, require_total_label: bool = False) 
         if pat.search(masked_text) and code not in bank_codes:
             bank_codes.append(code)
 
+    lines = [ln.strip() for ln in masked_text.splitlines() if ln.strip()]
     detected_total_vnd: int | None = None
-    for line in masked_text.splitlines():
-        if _TOTAL_LINE_RE.search(line):
-            cur = parse_currency(line)
-            if cur.status == "OK" and cur.amount is not None:
-                detected_total_vnd = cur.amount
-                break
 
+    # Tầng 1: Nhãn tổng thanh toán cuối cùng (ưu tiên match cuối cùng trên hóa đơn)
+    for idx, line in enumerate(lines):
+        label_end = _find_total_label_end(line, _PRIORITY_1_TOTAL_LABELS)
+        if label_end is not None:
+            cand = _pick_amount_for_label_line(
+                lines, idx, label_end, allow_next_line_peek=True
+            )
+            if cand is not None:
+                detected_total_vnd = cand
+
+    # Tầng 2: Nhãn thành tiền / tạm tính (bỏ qua dòng tiêu đề bảng)
+    if detected_total_vnd is None:
+        for idx, line in enumerate(lines):
+            label_end = _find_total_label_end(line, _PRIORITY_2_TOTAL_LABELS)
+            if label_end is not None:
+                cand = _pick_amount_for_label_line(
+                    lines,
+                    idx,
+                    label_end,
+                    allow_next_line_peek=not _is_metadata_line(line),
+                )
+                if cand is not None:
+                    detected_total_vnd = cand
+
+    # Tầng 3: Fallback nếu hóa đơn không có nhãn tổng (ưu tiên số có định dạng tiền tệ)
     if detected_total_vnd is None and not require_total_label:
-        # Fallback: lấy số tiền hợp lệ lớn nhất tìm được trong hóa đơn
-        candidates: list[int] = []
-        for line in masked_text.splitlines():
-            cur = parse_currency(line)
-            if cur.status == "OK" and cur.amount is not None:
-                candidates.append(cur.amount)
-        if candidates:
-            detected_total_vnd = max(candidates)
+        all_formatted: list[int] = []
+        all_bare: list[int] = []
+        for line in lines:
+            if _is_metadata_line(line):
+                continue
+            fmt, bare = _extract_line_amounts(line)
+            all_formatted.extend(fmt)
+            all_bare.extend(bare)
+        if all_formatted:
+            detected_total_vnd = max(all_formatted)
+        elif all_bare:
+            detected_total_vnd = max(all_bare)
 
     return {
         "account_tokens": account_tokens,
